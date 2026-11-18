@@ -8,12 +8,14 @@
 | 2026-11-18 | Java/Spring Boot und TypeScript/NestJS werden später in getrennten Backend-PoCs verglichen. | Projektauftrag |
 | 2026-11-18 | PostgreSQL wird als gemeinsame Testdatenbank ausschließlich für den lokalen Backend-PoC verwendet; die Produktdatenbank bleibt offen. | Neue Projektvorgabe zum PoC |
 | 2026-11-18 | `user-a` und `user-b` werden im lokalen PoC über `X-PoC-User` simuliert; dies ist keine produktive Authentifizierung. | Neue Projektvorgabe zum PoC |
+| 2026-11-18 | Docker und GitHub Actions sind Bestandteil beider Backend-PoCs; im PoC gibt es kein Cloud-Deployment. | Neue Projektvorgabe zum PoC |
 
 ## Offen
 
 - Endgültiger Tech-Stack
 - Produktdatenhaltung, Hosting und weitere Infrastruktur; PoC-spezifische Details siehe [offene Architekturentscheidungen](architecture/offene-entscheidungen.md)
 - Verbindlicher API-Vertrag, Test- und Vergleichskriterien der Backend-PoCs
+- Konkrete Docker- und CI-Konfiguration sowie Testwerkzeuge und Testausführung
 - Fachliche Anforderungen und Prioritäten
 - Visuelle Gestaltung in Abstimmung mit der Gestalterin
 

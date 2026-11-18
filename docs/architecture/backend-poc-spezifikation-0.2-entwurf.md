@@ -8,13 +8,13 @@
 
 **Geltungsbereich:** `experiments/backend-poc/` – keine automatische Übernahme in die spätere Produktarchitektur
 
-**Einordnung bei Übernahme ins Repository:** Dieser Text bleibt ein Vertragsentwurf. Aus dem Projektauftrag bestätigt sind die zwei getrennten Backend-PoCs. Für den lokalen PoC sind PostgreSQL als gemeinsame Testdatenbank sowie `user-a`/`user-b` über `X-PoC-User` entschieden. Docker, GitHub Actions, konkrete API-Details, Testwerkzeuge und Bewertungsgewichtung bleiben bis zu einer gesonderten Freigabe Vorschläge. Siehe [offene Entscheidungen](offene-entscheidungen.md).
+**Entscheidungsstand:** Dieser Text bleibt ein Vertragsentwurf. Bestätigt sind zwei getrennte Backend-PoCs mit PostgreSQL als PoC-Testdatenbank, `user-a`/`user-b` über `X-PoC-User`, Docker und GitHub Actions in beiden PoCs sowie kein Cloud-Deployment im PoC. Konfigurationen, API-Details, Testwerkzeuge und Bewertungsgewichtung bleiben offen. Siehe [offene Entscheidungen](offene-entscheidungen.md).
 
 ## 1. Bestätigter Rahmen und Entwurfsannahmen
 
 - Zwei **voneinander unabhängige** Proofs of Concept: **Java/Spring Boot** und **TypeScript/NestJS**.
 - **PostgreSQL** ist die **gemeinsame Testdatenbank für den lokalen PoC** (noch keine Entscheidung über die Produktdatenbank).
-- **Lokaler PoC**; Docker und spätere GitHub Actions sind vorgeschlagen, aber noch nicht als technische Umsetzung freigegeben. Ein Cloud-Deployment ist hier nicht geplant.
+- **Lokaler PoC** mit **Docker und GitHub Actions in beiden Implementierungen**; **kein Cloud-Deployment im PoC**. Die konkrete Docker- und CI-Konfiguration ist noch offen.
 - Als Vergleichsregel vorgeschlagen: Beide Implementierungen erhalten denselben fachlichen Umfang, API-Vertrag, Akzeptanztests und vergleichbare Ressourcenbedingungen.
 - **Zwei simulierte lokale Testbenutzer** `user-a` und `user-b` werden über `X-PoC-User` eingespeist. **Keine echte Authentifizierung** im PoC.
 - Keine endgültige Wahl von Backend-Stack, Datenbankversion, ORM, API-Testwerkzeug oder Hosting-Dienst in dieser Planungsphase.

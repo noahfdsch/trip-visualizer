@@ -14,7 +14,7 @@ Spring Boot und NestJS sollen später unabhängig, aber anhand **desselben fachl
 
 - Backend-Kandidaten: Java/Spring Boot und TypeScript/NestJS, noch keine Auswahl.
 - Gemeinsam verwendete PoC-Datenbank: PostgreSQL; spätere Produktdatenbank bleibt offen.
-- Lokaler PoC; Docker und GitHub Actions sind Vorschläge für den reproduzierbaren Vergleich, noch keine bestätigte Umsetzung.
+- Lokaler PoC mit Docker und GitHub Actions in beiden Varianten; kein Cloud-Deployment im PoC. Die konkrete Docker- und CI-Konfiguration ist noch offen.
 - Zwei feste simulierte Identitäten `user-a` und `user-b` über `X-PoC-User` für Zugriffs-/Besitzertrennung; **keine echte Authentifizierung**.
 - Vertragsentwurf: [Backend-PoC-Spezifikation 0.2](backend-poc-spezifikation-0.2-entwurf.md).
 
@@ -28,7 +28,7 @@ Spring Boot und NestJS sollen später unabhängig, aber anhand **desselben fachl
 - [ ] API-01 bis API-26 inklusive Setup, Ausführung, Antwort- und Zustandsprüfung spezifizieren.
 - [ ] PostgreSQL-Version, Datenbank-Reset und Isolation festlegen.
 - [ ] Frameworkunabhängiges HTTP-Testwerkzeug wählen; Ausführungsstrategie lokal und über GitHub Actions planen.
-- [ ] Docker-/CI-Prüf- und Messplan für beide Varianten harmonisieren.
+- [ ] Konkrete Docker- und GitHub-Actions-Konfiguration sowie Prüf- und Messplan für beide Varianten harmonisieren.
 - [ ] Noch offene Fragen mit Optionen und Empfehlungen zur Entscheidung vorlegen.
 - [ ] Vertrag der Projektleitung zur Freigabe vorlegen.
 
@@ -38,6 +38,7 @@ Spring Boot und NestJS sollen später unabhängig, aber anhand **desselben fachl
 - [ ] Zwei lokale Testidentitäten und Sicherheitseinschränkungen sind beschrieben.
 - [ ] Testfallmatrix unterscheidet Unit-, API-, Integrations- und Infrastrukturtests.
 - [ ] Gleiche PostgreSQL-Version und Vergleichsbedingungen sind dokumentiert.
+- [ ] Docker und GitHub Actions sind für beide PoCs konkret geplant; kein Cloud-Deployment ist vorgesehen.
 - [ ] Keine ungeklärten Technologien heimlich festgelegt.
 - [ ] Spezifikation ist freigegeben; erst danach SPIKE-001/002 starten.
 - [ ] Kein Spring-Boot-/NestJS-Anwendungscode geschrieben, kein Cloud-Dienst angelegt.

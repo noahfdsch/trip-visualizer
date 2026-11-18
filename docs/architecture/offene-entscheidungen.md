@@ -7,6 +7,7 @@ Stand: 2026-11-18. Grundlage sind die [Backend-PoC-Spezifikation 0.2](backend-po
 - Zwei getrennte PoCs vergleichen Java/Spring Boot und TypeScript/NestJS; die endgültige Backend-Technologie bleibt offen.
 - PostgreSQL ist die gemeinsame Testdatenbank **nur für den lokalen PoC**. Die Produktdatenbank bleibt offen.
 - Der lokale PoC simuliert `user-a` und `user-b` über `X-PoC-User`. Dieser Header ist **keine produktive Authentifizierung** und darf nicht als solche übernommen werden.
+- Docker und GitHub Actions gehören zu **beiden PoCs**. Im PoC findet **kein Cloud-Deployment** statt.
 
 ## Vor Implementierungsbeginn zu klären und freizugeben
 
@@ -17,7 +18,7 @@ Stand: 2026-11-18. Grundlage sind die [Backend-PoC-Spezifikation 0.2](backend-po
 | Datenbank | Gemeinsame PostgreSQL-Hauptversion und Image, logisches Schema, Initialisierung, Migrationen, Test-Reset und Datenbank-Isolation bestimmen. |
 | Testidentität | Lokale technische Abschottung von `X-PoC-User`, gemeinsame Einspeisung in beide PoCs und Verhalten bei fehlender oder unbekannter Identität präzisieren. |
 | Tests | Frameworkunabhängiges HTTP-Testwerkzeug, verbindliche Vertragstestfälle mit Setup und Zustandsprüfung sowie lokale Ausführung bestimmen. |
-| Betrieb | Einsatz und konkrete Konfiguration von Docker und GitHub Actions sowie notwendige Ressourcenbedingungen und Prüfintervalle entscheiden. Noch kein Cloud-Dienst ist festgelegt. |
+| Betrieb | Konkrete Docker- und GitHub-Actions-Konfiguration, Ressourcenbedingungen und Prüfintervalle für beide PoCs festlegen. |
 | Vergleich | Messbedingungen, Wiederholungen, Protokoll und Bewertungsrubrik für einen fairen Vergleich freigeben. |
 
 SPIKE-000 soll diese Punkte als überprüfbaren Vertragsentwurf vorlegen. Erst eine ausdrückliche Freigabe dieses Vertrags eröffnet die getrennten Implementierungsarbeiten. Die spätere Produktarchitektur, produktive Authentifizierung, Hosting und endgültige Stack-Wahl bleiben darüber hinaus offen.
@@ -25,5 +26,5 @@ SPIKE-000 soll diese Punkte als überprüfbaren Vertragsentwurf vorlegen. Erst e
 ## Abgleich mit vorhandenen Entscheidungen
 
 - Die bisherige [Entscheidungsliste](../entscheidungen.md) ließ Datenhaltung und Infrastruktur offen. PostgreSQL ist nun durch die neue Projektvorgabe auf den PoC begrenzt bestätigt; Produktdatenhaltung und weitere Infrastruktur bleiben offen.
-- Der eingereichte Spezifikationsentwurf nannte Docker und GitHub Actions unter „bestätigten Projektentscheidungen“. Dafür liegt keine eigenständige Projektfreigabe vor; in der übernommenen Fassung sind sie als Vorschläge gekennzeichnet.
+- Docker und GitHub Actions waren im Entwurf zunächst als Vorschläge eingeordnet. Die neue Projektvorgabe bestätigt beide für jeden PoC und schließt Cloud-Deployment im PoC aus; nur die konkrete Konfiguration bleibt offen.
 - Der Entwurf behandelte `X-PoC-User` noch als Freigabevorschlag. Die neue Projektvorgabe bestätigt den lokalen Header; seine sichere Abschottung und genaue Fehlersemantik bleiben Teil von SPIKE-000.
