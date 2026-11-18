@@ -106,7 +106,7 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 }
 ```
 
-`GET /trips/{tripId}/stops` gibt ein sortiertes JSON-Array zurück (`[]` bei einer Reise ohne Stopps). `GET /trips` gibt ein JSON-Array aus Trip-Objekten im Format `{ "id": "UUID", "name": "..." }` zurück; bei keiner eigenen Reise `[]`. `ownerId` wird nicht ausgegeben. Der Endpunkt liefert **nur die Trips der Testidentität**, fremde Trips werden nicht sichtbar. **Die Sortierung und eine mögliche Paginierung sind noch offen**; vor dieser Festlegung testen Vertragstests die Menge der IDs, nicht ihre Reihenfolge. **UUIDs in Beispielen sind nur illustrative Werte.**
+`GET /trips/{tripId}/stops` gibt ein sortiertes JSON-Array zurück (`[]` bei einer Reise ohne Stopps). `GET /trips` gibt ein JSON-Array aus Trip-Objekten im Format `{ "id": "UUID", "name": "..." }` zurück; bei keiner eigenen Reise `[]`. `ownerId` wird nicht ausgegeben. Der Endpunkt liefert **ausschließlich alle Trips der Testidentität**, fremde Trips werden nicht sichtbar. **Es gibt keine garantierte Sortierung und keine Paginierung**; die Vertragstests vergleichen die enthaltenen IDs und Daten **unabhängig von der Reihenfolge**, ohne implizite Annahmen über Datenbank- oder Erstellreihenfolge. Sortier- und Paginierungsparameter sind nicht Bestandteil des PoC-Vertrags. **UUIDs in Beispielen sind nur illustrative Werte.**
 
 ### 4.2 Fehlervertrag
 
@@ -169,7 +169,7 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 | API-25 | A | Trip erstellen, DB-Verbindung/Container neu starten, Trip abrufen | Daten bleiben erhalten (persistentes DB-Volume) |
 | API-26 | A/B | Suites isoliert bzw. reproduzierbar nacheinander ausführen | Kein Übersprechen der Testdaten; sauberer Reset |
 | API-27 | A | `GET /trips`, wenn A keine Trips hat (B besitzt mindestens einen) | `200`, Body `[]`; B-Daten nicht enthalten |
-| API-28 | A | Zwei Trips erstellen, danach `GET /trips` | `200`; beide eigenen IDs und Namen als Trip-Objekte; kein `ownerId`; keine weiteren Trips |
+| API-28 | A | Zwei Trips erstellen, danach `GET /trips` | `200`; beide eigenen IDs und Namen als Trip-Objekte, reihenfolgeunabhängig verglichen; kein `ownerId`; keine weiteren Trips |
 | API-29 | A/B | A und B erstellen jeweils Trips und rufen `GET /trips` auf | Jede Liste enthält ausschließlich eigene Trips; keine Überschneidung |
 | API-30 | Ohne/ungültige Identität | `GET /trips` ohne Header und mit unbekanntem Header | Jeweils `401 UNAUTHENTICATED`, keine Datenoffenlegung |
 | API-31 | A/B | A löscht eigenen Trip, anschließend `GET /trips` bei A und B | Gelöschter Trip fehlt bei A; Trips von B bleiben unverändert |
@@ -244,6 +244,5 @@ Unabhängiges Review, Messwerte und Lernaufwand vergleichen; Abweichungen und Ei
 3. PostgreSQL-Version/Image und gemeinsame Datenbankinitialisierung.
 4. Frameworkneutrales API-Testwerkzeug und Test-Ausführungsplan (lokal/CI).
 5. Konkrete Messwiederholungen und finale Bewertungsrubrik.
-6. **Neu entschieden:** `GET /trips` gehört zum PoC; noch offen: standardisierte Sortierung und Paginierung dieses Endpunkts.
 
 **Nächster Arbeitsschritt:** Entwurf 0.2 überprüfen, offene Punkte innerhalb von SPIKE-000 klären, Spezifikation freigeben. **Noch keine Implementierung.**
