@@ -55,7 +55,7 @@
 - Bei Trip-Löschung werden zugehörige Stopps vollständig mitgelöscht. Fremde Trip-Daten werden nicht verändert.
 - `ownerId` ist ein internes Datenfeld und wird in den öffentlichen PoC-JSON-Antworten **nicht** angezeigt.
 - Identische PostgreSQL-Hauptversion, identisches **logisches Schema**; technische Mapping-/Migrationswerkzeuge dürfen sich frameworkbedingt unterscheiden. Jede Implementierung hat ihre eigenen isolierten Testdatenbanken.
-- **Nicht im PoC:** Reisedaten, optionale Stopdaten, Änderung/Umsortierung, Trip-Liste, Fotos.
+- **Nicht im PoC:** Reisedaten, optionale Stopdaten, Änderung/Umsortierung und Fotos. Die einfache Trip-Liste über `GET /trips` ist hingegen Bestandteil des PoCs.
 
 ## 4. Gemeinsamer API-Vertrag – Entwurf zur Finalisierung in SPIKE-000
 
@@ -64,6 +64,7 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 | Methode | Pfad | Bei Erfolg | Bei unbekanntem/fremdem Trip |
 | --- | --- | --- | --- |
 | `POST` | `/trips` | `201` + Trip-JSON | nicht zutreffend |
+| `GET` | `/trips` | `200` + Array eigener Trips (`[]` falls leer) | fremde Trips werden herausgefiltert |
 | `GET` | `/trips/{tripId}` | `200` + Trip-JSON | `404` |
 | `DELETE` | `/trips/{tripId}` | `204` ohne Body | `404` |
 | `POST` | `/trips/{tripId}/stops` | `201` + Stop-JSON | `404` |
@@ -105,7 +106,7 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 }
 ```
 
-`GET /trips/{tripId}/stops` gibt ein sortiertes JSON-Array zurück (`[]` bei einer Reise ohne Stopps). **UUIDs in Beispielen sind nur illustrative Werte.**
+`GET /trips/{tripId}/stops` gibt ein sortiertes JSON-Array zurück (`[]` bei einer Reise ohne Stopps). `GET /trips` gibt ein JSON-Array aus Trip-Objekten im Format `{ "id": "UUID", "name": "..." }` zurück; bei keiner eigenen Reise `[]`. `ownerId` wird nicht ausgegeben. Der Endpunkt liefert **nur die Trips der Testidentität**, fremde Trips werden nicht sichtbar. **Die Sortierung und eine mögliche Paginierung sind noch offen**; vor dieser Festlegung testen Vertragstests die Menge der IDs, nicht ihre Reihenfolge. **UUIDs in Beispielen sind nur illustrative Werte.**
 
 ### 4.2 Fehlervertrag
 
@@ -159,7 +160,7 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 | API-16 | B | `POST /trips/{tripA}/stops` | `404 NOT_FOUND`; Trip A bleibt unverändert |
 | API-17 | B | `DELETE /trips/{tripA}` | `404 NOT_FOUND`; Trip und Stopps von A bleiben bestehen |
 | API-18 | A und B | Beide erstellen je eigenen Trip und Stopp | Zugriff nur auf jeweils eigene Daten; keine Überschneidung |
-| API-19 | Ohne Identität | Jede der fünf fachlichen Routen | `401 UNAUTHENTICATED`; kein Datenzugriff/-änderung |
+| API-19 | Ohne Identität | Jede der sechs fachlichen Routen (einschließlich `GET /trips`) | `401 UNAUTHENTICATED`; kein Datenzugriff/-änderung |
 | API-20 | Unbekannte Identität | Mindestens GET, POST und DELETE | `401 UNAUTHENTICATED`; kein Datenzugriff/-änderung |
 | API-21 | A | `DELETE /trips/{tripA}` | `204`, leerer Body; danach Trip `404`, abhängige Stopps DB-seitig gelöscht |
 | API-22 | A | Bereits gelöschten Trip nochmals löschen | `404 NOT_FOUND` |
@@ -167,6 +168,11 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 | API-24 | Ohne Identität | `GET /health` bei unterbrochener DB-Verbindung | `503 SERVICE_UNAVAILABLE`, keine DB-Secrets/Stacktrace |
 | API-25 | A | Trip erstellen, DB-Verbindung/Container neu starten, Trip abrufen | Daten bleiben erhalten (persistentes DB-Volume) |
 | API-26 | A/B | Suites isoliert bzw. reproduzierbar nacheinander ausführen | Kein Übersprechen der Testdaten; sauberer Reset |
+| API-27 | A | `GET /trips`, wenn A keine Trips hat (B besitzt mindestens einen) | `200`, Body `[]`; B-Daten nicht enthalten |
+| API-28 | A | Zwei Trips erstellen, danach `GET /trips` | `200`; beide eigenen IDs und Namen als Trip-Objekte; kein `ownerId`; keine weiteren Trips |
+| API-29 | A/B | A und B erstellen jeweils Trips und rufen `GET /trips` auf | Jede Liste enthält ausschließlich eigene Trips; keine Überschneidung |
+| API-30 | Ohne/ungültige Identität | `GET /trips` ohne Header und mit unbekanntem Header | Jeweils `401 UNAUTHENTICATED`, keine Datenoffenlegung |
+| API-31 | A/B | A löscht eigenen Trip, anschließend `GET /trips` bei A und B | Gelöschter Trip fehlt bei A; Trips von B bleiben unverändert |
 
 **Wichtig:** Tests API-09, API-24 und API-25 benötigen gezielt konfigurierbare Testumgebungen und ggf. einen eigenständigen Integrationslauf. Das sind nicht automatisch schnelle Unit-Tests. Nicht jeder Test muss auf jedem Commit den teuren Neustart ausführen.
 
@@ -200,7 +206,7 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 2. Datenmodell einschließlich Lösch- und Positionsregeln sowie JSON-Schemas finalisieren.
 3. Lokalen Testidentitätsadapter mit dem beschlossenen `X-PoC-User`-Header spezifizieren; Abschottung, Bedrohung und Abgrenzung dokumentieren.
 4. API-Routen, Statuscodes, Fehler-JSON und Randfallregeln für beide Frameworks fixieren.
-5. API-01 bis API-26 in reproduzierbare gemeinsame Testfälle mit eindeutigen Voraussetzungen, Aktionen und erwarteten Zuständen übersetzen (noch kein Anwendungscode).
+5. API-01 bis API-31 in reproduzierbare gemeinsame Testfälle mit eindeutigen Voraussetzungen, Aktionen und erwarteten Zuständen übersetzen (noch kein Anwendungscode).
 6. PostgreSQL-Hauptversion, Testdatenbank-Lebenszyklus, Schema-Reproduzierbarkeit und Test-Reset vor Implementierung festlegen.
 7. Gemeinsames frameworkneutrales HTTP-Testwerkzeug auswählen und begründen; Testorganisation für lokale Ausführung und spätere GitHub Actions planen.
 8. Faire Messumgebung und Protokollvorlage definieren, Bewertungskriterien zur Freigabe vorlegen.
@@ -238,6 +244,6 @@ Unabhängiges Review, Messwerte und Lernaufwand vergleichen; Abweichungen und Ei
 3. PostgreSQL-Version/Image und gemeinsame Datenbankinitialisierung.
 4. Frameworkneutrales API-Testwerkzeug und Test-Ausführungsplan (lokal/CI).
 5. Konkrete Messwiederholungen und finale Bewertungsrubrik.
-6. Entscheidung, ob ein zusätzlicher `GET /trips`-Endpunkt für Listenabruf aufgenommen wird (derzeit **nicht enthalten**).
+6. **Neu entschieden:** `GET /trips` gehört zum PoC; noch offen: standardisierte Sortierung und Paginierung dieses Endpunkts.
 
 **Nächster Arbeitsschritt:** Entwurf 0.2 überprüfen, offene Punkte innerhalb von SPIKE-000 klären, Spezifikation freigeben. **Noch keine Implementierung.**
