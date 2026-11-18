@@ -22,10 +22,10 @@ Spring Boot und NestJS sollen später unabhängig, aber anhand **desselben fachl
 
 - [ ] Repository-Dokumentation und `AGENTS.md` auf Widersprüche prüfen.
 - [ ] Logisches Datenmodell (`Trip`, `Stop`), Feldregeln, Relation und Löschverhalten finalisieren.
-- [ ] HTTP-Endpunkte, JSON-Schemas, Status- und Fehlercodes präzisieren; `GET /trips` ist als reine Liste eigener Reisen bestätigt (ohne garantierte Sortierung oder Paginierung). Unbekannte JSON-Felder bei beiden POST-Endpunkten und syntaktisch fehlerhaftes JSON liefern `400 VALIDATION_ERROR`, ohne Datenänderung.
+- [ ] HTTP-Endpunkte, JSON-Schemas, Status- und Fehlercodes präzisieren; `GET /trips` liefert die eigenen Reisen ohne Sortiergarantie/Paginierung. POST erfordert `Content-Type: application/json`; ohne/bei anderem Medientyp `415 UNSUPPORTED_MEDIA_TYPE`, bei leerem Body `400 VALIDATION_ERROR`, bei unbekannten JSON-Feldern oder fehlerhafter JSON-Syntax `400 VALIDATION_ERROR`. Testidentität hat stets Vorrang (`401`), keine Datenänderung bei Fehlern.
 - [ ] Nur lokal aktiven Testidentitätsadapter für den beschlossenen Header `X-PoC-User` definieren; Abschottung und Sicherheitsrisiko ausdrücklich prüfen. **Beschlossen:** Fehlende/ungültige Identität hat vor JSON-Parsing und Body-Validierung Vorrang (`401 UNAUTHENTICATED`), selbst bei defektem JSON; `/health` ausgenommen.
 - [ ] Besitzertrennung bei Lesen, Hinzufügen und Löschen mit A/B-Testfällen absichern.
-- [ ] API-01 bis API-39 inklusive Setup, Ausführung, Antwort- und Zustandsprüfung spezifizieren; API-27 bis API-31 decken `GET /trips` ab, API-32 bis API-36 die unbekannten JSON-Felder und fehlerhaften Bodies, API-37 bis API-39 die Fehlerpriorität der Testidentität.
+- [ ] API-01 bis API-44 inklusive Setup, Ausführung, Antwort- und Zustandsprüfung spezifizieren; API-27 bis API-31: `GET /trips`, API-32 bis API-36: JSON-Validierung, API-37 bis API-39: Identitätspriorität, API-40 bis API-44: Content-Type, leerer Body und konkurrierende Fehler.
 - [ ] PostgreSQL-Version, Datenbank-Reset und Isolation festlegen.
 - [ ] Frameworkunabhängiges HTTP-Testwerkzeug wählen; Ausführungsstrategie lokal und über GitHub Actions planen.
 - [ ] Konkrete Docker- und GitHub-Actions-Konfiguration sowie Prüf- und Messplan für beide Varianten harmonisieren.
