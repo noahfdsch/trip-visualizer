@@ -1,0 +1,34 @@
+name: User Story
+description: Eine bestätigte fachliche Anforderung erfassen
+title: "[Story] "
+body:
+  - type: markdown
+    attributes:
+      value: "Nur bestätigte Anforderungen eintragen. Offene Punkte ausdrücklich kennzeichnen."
+  - type: textarea
+    id: context
+    attributes:
+      label: Kontext und Quelle
+      description: Woher stammt die Anforderung und welches Problem beschreibt sie?
+    validations:
+      required: true
+  - type: textarea
+    id: story
+    attributes:
+      label: User Story
+      placeholder: "Als ... möchte ich ..., damit ..."
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Akzeptanzkriterien
+      description: Beobachtbare Ergebnisse; noch ungeklärte Kriterien als offen markieren.
+    validations:
+      required: true
+  - type: textarea
+    id: open
+    attributes:
+      label: Offene Fragen und Abhängigkeiten
+    validations:
+      required: false

@@ -1,0 +1,31 @@
+name: Technische Aufgabe
+description: Eine abgegrenzte technische Änderung oder Untersuchung erfassen
+title: "[Tech] "
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Ziel und Anlass
+      description: Welches konkrete Problem soll bearbeitet werden?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Umfang und Grenzen
+      description: Betroffene Bereiche und bewusst offene Entscheidungen.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Fertigstellung und Prüfung
+      description: Woran ist die Aufgabe abgeschlossen und wie wird sie geprüft?
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: Referenzen und Abhängigkeiten
+    validations:
+      required: false
