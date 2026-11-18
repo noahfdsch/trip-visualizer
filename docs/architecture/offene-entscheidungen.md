@@ -8,12 +8,13 @@ Stand: 2026-11-18. Grundlage sind die [Backend-PoC-Spezifikation 0.2](backend-po
 - PostgreSQL ist die gemeinsame Testdatenbank **nur für den lokalen PoC**. Die Produktdatenbank bleibt offen.
 - Der lokale PoC simuliert `user-a` und `user-b` über `X-PoC-User`. Dieser Header ist **keine produktive Authentifizierung** und darf nicht als solche übernommen werden.
 - Docker und GitHub Actions gehören zu **beiden PoCs**. Im PoC findet **kein Cloud-Deployment** statt.
+- `GET /trips` wird in beiden PoCs implementiert und gibt ausschließlich Reisen der simulierten Testidentität zurück; die Antwort ist ein JSON-Array (leer: `[]`). Die Sortierung/Paginierung bleibt in SPIKE-000 zu klären.
 
 ## Vor Implementierungsbeginn zu klären und freizugeben
 
 | Thema | Offene Entscheidung |
 | --- | --- |
-| Vertragsumfang | Endpunkte, JSON-Schemas, Pflichtfelder, Statuscodes und Fehlercodes für beide Varianten verbindlich festlegen; insbesondere einen möglichen `GET /trips`-Endpunkt entscheiden. |
+| Vertragsumfang | Endpunkte, JSON-Schemas, Pflichtfelder, Statuscodes und Fehlercodes für beide Varianten verbindlich festlegen; für `GET /trips` insbesondere Reihenfolge und mögliche Paginierung klären. |
 | Randfälle | Umgang mit unbekannten JSON-Feldern, syntaktisch fehlerhaftem JSON, ungültigen Headerwerten und gleichzeitigem Schreiben bzw. Stopp-Positionen festlegen. |
 | Datenbank | Gemeinsame PostgreSQL-Hauptversion und Image, logisches Schema, Initialisierung, Migrationen, Test-Reset und Datenbank-Isolation bestimmen. |
 | Testidentität | Lokale technische Abschottung von `X-PoC-User`, gemeinsame Einspeisung in beide PoCs und Verhalten bei fehlender oder unbekannter Identität präzisieren. |
