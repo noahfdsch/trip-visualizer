@@ -117,14 +117,21 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 | Fall | HTTP | `code` |
 | --- | --- | --- |
 | Fehlende oder unbekannte Testidentität auf fachlicher Route | `401` | `UNAUTHENTICATED` |
-| Ungültige Felder, falsche Datentypen, fehlende Pflichtfelder, ungültige UUID-Form | `400` | `VALIDATION_ERROR` |
+| Ungültige Felder, **unbekannte POST-JSON-Felder einschließlich `ownerId`**, **syntaktisch fehlerhaftes JSON**, falsche Datentypen, fehlende Pflichtfelder, nicht-objektförmiger POST-Body, ungültige UUID-Form | `400` | `VALIDATION_ERROR` |
 | Nicht existierender **oder fremder** Trip | `404` | `NOT_FOUND` |
 | `/health` bei nicht erreichbarer Datenbank | `503` | `SERVICE_UNAVAILABLE` |
 
 - Für Fehler müssen `code` und Status gleich sein; der menschenlesbare Text `message` muss nicht bytegleich sein.
 - Fehlerantworten dürfen **keine** Informationen über fremde Trips/Stopps oder interne DB-Fehler enthalten.
 - Alle `DELETE`-Erfolge: `204` mit **leerem Antwortkörper**.
-- Noch in SPIKE-000 präzisieren: unbekannte JSON-Felder (ablehnen/ignorieren), Statuscode für syntaktisch defektes JSON und Verhalten unter simultanem Schreiben. Keine einseitige Festlegung durch einen Implementierungsagenten.
+### Bestätigte POST-Request-Validierung
+
+- Für `POST /trips` ist **ausschließlich** der JSON-Schlüssel `name` erlaubt. Für `POST /trips/{tripId}/stops` sind **ausschließlich** `name`, `latitude` und `longitude` erlaubt. Die erlaubten Felder folgen weiter ihren oben beschriebenen Typ-/Werte-Regeln.
+- **Jeder zusätzliche JSON-Schlüssel** (auch `ownerId`, `tripId`, `id`, `position`, `farbe` oder beliebige weitere Schlüssel im Request-Body) führt für beide POST-Routen zu **HTTP `400` mit `code: "VALIDATION_ERROR"`**; die Anfrage wird insgesamt abgelehnt. Es werden keine Trip-/Stop-Daten geändert. Der tatsächliche Besitzer wird weiterhin ausschließlich aus der simulierten lokalen Testidentität bestimmt.
+- **Syntaktisch ungültiger JSON-Body** (z. B. `{ "name": `, `{ "name": "Vietnam", }` oder `{name:"Vietnam"}`) führt auf beiden POST-Routen zu **HTTP `400` mit `code: "VALIDATION_ERROR"`**. Es findet keine Datenänderung statt; der Fehlertext enthält keine Parser-Interna oder Stacktraces.
+- Auch ein syntaktisch gültiger JSON-Wert mit **nicht-objektförmiger Wurzel** (z. B. `[]` oder `null`) wird auf den POST-Routen mit `400 VALIDATION_ERROR` abgelehnt. Dieses Verhalten ist eine Validierungsfolge des vereinbarten Objekt-Schemas.
+- **Fehlerantwort für diese Fälle**, beispielsweise: `{ "code": "VALIDATION_ERROR", "message": "Ungültige Anfrage" }`. HTTP-Status und `code` sind verbindlich, der exakte `message`-Text nicht.
+- Diese Regeln gelten für Anfragen mit **gültiger** lokaler Testidentität; die **Priorität konkurrierender Fehler** (etwa fehlende Identität *und* kaputtes JSON) ist in SPIKE-000 noch zu definieren. Die Regeln für Content-Type, leere Bodies und parallele Schreiboperationen werden noch separat präzisiert. Keine einseitige Festlegung durch einen Implementierungsagenten.
 
 ## 5. Rahmen für gemeinsame Vertragstests
 
@@ -173,6 +180,11 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 | API-29 | A/B | A und B erstellen jeweils Trips und rufen `GET /trips` auf | Jede Liste enthält ausschließlich eigene Trips; keine Überschneidung |
 | API-30 | Ohne/ungültige Identität | `GET /trips` ohne Header und mit unbekanntem Header | Jeweils `401 UNAUTHENTICATED`, keine Datenoffenlegung |
 | API-31 | A/B | A löscht eigenen Trip, anschließend `GET /trips` bei A und B | Gelöschter Trip fehlt bei A; Trips von B bleiben unverändert |
+| API-32 | A | `POST /trips` mit erlaubtem `name` plus unbekanntem Feld `farbe` | `400 VALIDATION_ERROR`; Anzahl und Inhalt aller Trips vor/nach Anfrage unverändert |
+| API-33 | A | `POST /trips` mit `name` und fremdem `ownerId: "user-b"` | `400 VALIDATION_ERROR`; weder A noch B erhält einen neuen Trip; kein Besitzerwechsel |
+| API-34 | A | `POST /trips/{eigenerTripId}/stops` mit gültigen Stop-Feldern plus `ownerId`, `id`, `tripId` oder `position` (jeweils einzeln) | Jeweils `400 VALIDATION_ERROR`; Stoppliste bleibt unverändert; nächster gültiger Stop behält erwartete nächste Position |
+| API-35 | A | Beide POST-Routen mit syntaktisch ungültigem JSON (unvollständig, trailing comma, unquotierter Schlüssel) | Jeweils `400 VALIDATION_ERROR`; keine neuen Trips/Stopps, keine Parser-Interna im Response-Body |
+| API-36 | A | Beide POST-Routen mit JSON-Wurzel `[]` oder `null` | Jeweils `400 VALIDATION_ERROR`; unveränderte Trip-/Stop-Daten |
 
 **Wichtig:** Tests API-09, API-24 und API-25 benötigen gezielt konfigurierbare Testumgebungen und ggf. einen eigenständigen Integrationslauf. Das sind nicht automatisch schnelle Unit-Tests. Nicht jeder Test muss auf jedem Commit den teuren Neustart ausführen.
 
@@ -206,7 +218,7 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 2. Datenmodell einschließlich Lösch- und Positionsregeln sowie JSON-Schemas finalisieren.
 3. Lokalen Testidentitätsadapter mit dem beschlossenen `X-PoC-User`-Header spezifizieren; Abschottung, Bedrohung und Abgrenzung dokumentieren.
 4. API-Routen, Statuscodes, Fehler-JSON und Randfallregeln für beide Frameworks fixieren.
-5. API-01 bis API-31 in reproduzierbare gemeinsame Testfälle mit eindeutigen Voraussetzungen, Aktionen und erwarteten Zuständen übersetzen (noch kein Anwendungscode).
+5. API-01 bis API-36 in reproduzierbare gemeinsame Testfälle mit eindeutigen Voraussetzungen, Aktionen und erwarteten Zuständen übersetzen (noch kein Anwendungscode).
 6. PostgreSQL-Hauptversion, Testdatenbank-Lebenszyklus, Schema-Reproduzierbarkeit und Test-Reset vor Implementierung festlegen.
 7. Gemeinsames frameworkneutrales HTTP-Testwerkzeug auswählen und begründen; Testorganisation für lokale Ausführung und spätere GitHub Actions planen.
 8. Faire Messumgebung und Protokollvorlage definieren, Bewertungskriterien zur Freigabe vorlegen.
@@ -240,7 +252,7 @@ Unabhängiges Review, Messwerte und Lernaufwand vergleichen; Abweichungen und Ei
 ## 8. Offene Entscheidungen für SPIKE-000
 
 1. **Technische Abschottung des beschlossenen lokalen Identitätsmechanismus** und genaue Fehlersemantik für fehlende oder unbekannte Headerwerte.
-2. Präziser Umgang mit unbekannten JSON-Feldern, fehlerhaftem JSON und simultanen Stopp-Erstellungen.
+2. **Entschieden:** Unbekannte POST-JSON-Felder und syntaktisch fehlerhaftes JSON liefern `400 VALIDATION_ERROR`, ohne Mutation (API-32 bis API-36). **Weiter offen:** Content-Type und leerer Body, Priorität konkurrierender Fehler sowie simultane Stopp-Erstellungen.
 3. PostgreSQL-Version/Image und gemeinsame Datenbankinitialisierung.
 4. Frameworkneutrales API-Testwerkzeug und Test-Ausführungsplan (lokal/CI).
 5. Konkrete Messwiederholungen und finale Bewertungsrubrik.
