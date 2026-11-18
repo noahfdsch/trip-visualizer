@@ -118,13 +118,21 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 | --- | --- | --- |
 | Fehlende oder unbekannte Testidentität auf fachlicher Route | `401` | `UNAUTHENTICATED` |
 | Ungültige Felder, **unbekannte POST-JSON-Felder einschließlich `ownerId`**, **syntaktisch fehlerhaftes JSON**, falsche Datentypen, fehlende Pflichtfelder, nicht-objektförmiger POST-Body, ungültige UUID-Form | `400` | `VALIDATION_ERROR` |
+| Fehlender oder nicht unterstützter `Content-Type` bei POST nach gültiger Testidentität | `415` | `UNSUPPORTED_MEDIA_TYPE` |
+| Leerer POST-Body bei gültiger Testidentität und gültigem Content-Type | `400` | `VALIDATION_ERROR` |
 | Nicht existierender **oder fremder** Trip | `404` | `NOT_FOUND` |
 | `/health` bei nicht erreichbarer Datenbank | `503` | `SERVICE_UNAVAILABLE` |
 
-- **Fehlerpriorität (beschlossen):** Auf sämtlichen geschützten PoC-Routen wird zuerst die lokale Testidentität geprüft, **vor JSON-Parsing und Body-Schema-Validierung**. Bei fehlendem oder ungültigem `X-PoC-User` gilt `401 UNAUTHENTICATED`, selbst wenn der Body syntaktisch kaputtes JSON, unbekannte Felder oder ungültige Werte enthält. Es darf keine Änderung der Trip-/Stop-Daten erfolgen. `/health` ist von der Testidentitätsprüfung ausgenommen. Die technische Implementierung muss diese beobachtbare Reihenfolge trotz frameworkseitiger Body-Parser sicherstellen.
+- **Fehlerpriorität (beschlossen):** Auf sämtlichen geschützten PoC-Routen wird zuerst die lokale Testidentität geprüft. Auf POST-Routen folgt die Prüfung des `Content-Type`, **bevor** JSON geparst und das Body-Schema validiert wird. Reihenfolge: **`401 UNAUTHENTICATED` vor `415 UNSUPPORTED_MEDIA_TYPE` vor `400 VALIDATION_ERROR`**. Fehlende/ungültige Identität ergibt `401` auch bei gleichzeitig falschem Content-Type, leerem Body oder kaputtem JSON. Fehlender/nicht unterstützter Content-Type ergibt `415` bei gültiger Identität auch dann, wenn der Body leer/kaputt ist. Es darf keine Änderung der Trip-/Stop-Daten erfolgen. `/health` ist ausgenommen. Die Implementierung muss diese beobachtbare Reihenfolge auch bei automatisch installierten Framework-Body-Parsern sicherstellen.
 - Für Fehler müssen `code` und Status gleich sein; der menschenlesbare Text `message` muss nicht bytegleich sein.
 - Fehlerantworten dürfen **keine** Informationen über fremde Trips/Stopps oder interne DB-Fehler enthalten.
 - Alle `DELETE`-Erfolge: `204` mit **leerem Antwortkörper**.
+### Bestätigter POST-Medientyp und Body-Regeln
+
+- Beide POST-Routen (`POST /trips` und `POST /trips/{tripId}/stops`) erwarten den HTTP-Request-Header **`Content-Type: application/json`**. Fehlt er oder ist ein anderer Medientyp angegeben (z. B. `text/plain`, `application/xml`), folgt **HTTP `415` mit `code: "UNSUPPORTED_MEDIA_TYPE"`**. Über die Annahme von Zusatzparametern wie `; charset=utf-8` ist noch eine einheitliche Regel festzulegen; das Basis-Vertragstestbeispiel verwendet exakt `application/json`.
+- Bei gültiger Identität und passendem Content-Type führt ein **leerer HTTP-Body (null Bytes)** auf beiden POST-Routen zu **`400 VALIDATION_ERROR`**. Dasselbe gilt weiterhin für einen nicht objektförmigen JSON-Body. Ein fehlender Body ist **nicht** gleichbedeutend mit `null` als JSON-Wert, beides ist jedoch unzulässig.
+- **Keine Datenmutation:** Weder `415` noch `400` legt neue Trips/Stopps an oder ändert bestehende Daten. Die zuvor definierte Identitätspriorität bleibt bestehen.
+
 ### Bestätigte POST-Request-Validierung
 
 - Für `POST /trips` ist **ausschließlich** der JSON-Schlüssel `name` erlaubt. Für `POST /trips/{tripId}/stops` sind **ausschließlich** `name`, `latitude` und `longitude` erlaubt. Die erlaubten Felder folgen weiter ihren oben beschriebenen Typ-/Werte-Regeln.
@@ -132,7 +140,7 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 - **Syntaktisch ungültiger JSON-Body** (z. B. `{ "name": `, `{ "name": "Vietnam", }` oder `{name:"Vietnam"}`) führt auf beiden POST-Routen zu **HTTP `400` mit `code: "VALIDATION_ERROR"`**. Es findet keine Datenänderung statt; der Fehlertext enthält keine Parser-Interna oder Stacktraces.
 - Auch ein syntaktisch gültiger JSON-Wert mit **nicht-objektförmiger Wurzel** (z. B. `[]` oder `null`) wird auf den POST-Routen mit `400 VALIDATION_ERROR` abgelehnt. Dieses Verhalten ist eine Validierungsfolge des vereinbarten Objekt-Schemas.
 - **Fehlerantwort für diese Fälle**, beispielsweise: `{ "code": "VALIDATION_ERROR", "message": "Ungültige Anfrage" }`. HTTP-Status und `code` sind verbindlich, der exakte `message`-Text nicht.
-- `400 VALIDATION_ERROR` für ungültiges JSON oder POST-Body-Schema gilt **erst nach erfolgreicher lokaler Identitätsprüfung**. Ohne gültigen Testheader lautet der Fehler für geschützte Routen **immer zuerst `401 UNAUTHENTICATED`**, auch bei gleichzeitig fehlerhaftem JSON. Regeln für `Content-Type`, leere POST-Bodies, weitere Header-Randfälle und parallele Schreiboperationen sind separat in SPIKE-000 zu präzisieren.
+- `400 VALIDATION_ERROR` für leeren Body, ungültiges JSON oder POST-Body-Schema gilt **erst nach erfolgreicher lokaler Identitäts- und Content-Type-Prüfung**. Ohne gültigen Testheader steht bei geschützten Routen `401 UNAUTHENTICATED` zuerst, anschließend folgt ggf. `415 UNSUPPORTED_MEDIA_TYPE`; `400 VALIDATION_ERROR` ist nachrangig. Noch zu klären sind einzelne Header-Parameter-Randfälle und parallele Schreiboperationen.
 
 ## 5. Rahmen für gemeinsame Vertragstests
 
@@ -189,6 +197,11 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 | API-37 | Keine Identität | Beide POST-Routen mit fehlendem `X-PoC-User` und gleichzeitig syntaktisch fehlerhaftem JSON (eigener Trip vorab angelegt, falls benötigt) | Jeweils `401 UNAUTHENTICATED`, nicht `400`; keine Trips/Stopps erstellt oder verändert |
 | API-38 | Ungültige Identität | Beide POST-Routen mit `X-PoC-User: fremd` und gleichzeitig syntaktisch fehlerhaftem JSON | Jeweils `401 UNAUTHENTICATED`, nicht `400`; keine Trips/Stopps erstellt oder verändert |
 | API-39 | Keine oder ungültige Identität | Beide POST-Routen mit an sich gültigem JSON, aber zusätzlichem unbekanntem Feld `farbe` oder `ownerId` | Jeweils `401 UNAUTHENTICATED` vor `400`; kein Datenzugriff und keine Mutation; mit `user-a` als Kontrollfall dagegen `400 VALIDATION_ERROR` |
+| API-40 | A | Beide POST-Routen mit gültigem JSON-Body, aber ohne `Content-Type` | Jeweils `415 UNSUPPORTED_MEDIA_TYPE`; weder Trip noch Stopp wird angelegt |
+| API-41 | A | Beide POST-Routen mit gültigem JSON-Body, aber `Content-Type: text/plain` oder `application/xml` | Jeweils `415 UNSUPPORTED_MEDIA_TYPE`; keine Datenmutation |
+| API-42 | A | Beide POST-Routen mit `Content-Type: application/json`, aber leerem HTTP-Body (0 Bytes) | Jeweils `400 VALIDATION_ERROR`; keine Datenmutation |
+| API-43 | Ohne oder ungültige Identität | Beide POST-Routen ohne/mit falschem `Content-Type` und zugleich leerem oder kaputtem Body | Jeweils `401 UNAUTHENTICATED` vor `415` und `400`; keine Mutation |
+| API-44 | A | Beide POST-Routen mit `Content-Type: text/plain` und zugleich leerem oder syntaktisch fehlerhaftem JSON-Body | Jeweils `415 UNSUPPORTED_MEDIA_TYPE` vor `400`; keine Mutation |
 
 **Wichtig:** Tests API-09, API-24 und API-25 benötigen gezielt konfigurierbare Testumgebungen und ggf. einen eigenständigen Integrationslauf. Das sind nicht automatisch schnelle Unit-Tests. Nicht jeder Test muss auf jedem Commit den teuren Neustart ausführen.
 
@@ -222,7 +235,7 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 2. Datenmodell einschließlich Lösch- und Positionsregeln sowie JSON-Schemas finalisieren.
 3. Lokalen Testidentitätsadapter mit dem beschlossenen `X-PoC-User`-Header spezifizieren; Abschottung, Bedrohung und Abgrenzung dokumentieren.
 4. API-Routen, Statuscodes, Fehler-JSON und Randfallregeln für beide Frameworks fixieren.
-5. API-01 bis API-39 in reproduzierbare gemeinsame Testfälle mit eindeutigen Voraussetzungen, Aktionen und erwarteten Zuständen übersetzen (noch kein Anwendungscode).
+5. API-01 bis API-44 in reproduzierbare gemeinsame Testfälle mit eindeutigen Voraussetzungen, Aktionen und erwarteten Zuständen übersetzen (noch kein Anwendungscode).
 6. PostgreSQL-Hauptversion, Testdatenbank-Lebenszyklus, Schema-Reproduzierbarkeit und Test-Reset vor Implementierung festlegen.
 7. Gemeinsames frameworkneutrales HTTP-Testwerkzeug auswählen und begründen; Testorganisation für lokale Ausführung und spätere GitHub Actions planen.
 8. Faire Messumgebung und Protokollvorlage definieren, Bewertungskriterien zur Freigabe vorlegen.
@@ -256,7 +269,7 @@ Unabhängiges Review, Messwerte und Lernaufwand vergleichen; Abweichungen und Ei
 ## 8. Offene Entscheidungen für SPIKE-000
 
 1. **Technische Abschottung des beschlossenen lokalen Identitätsmechanismus** und genaue Fehlersemantik für fehlende oder unbekannte Headerwerte.
-2. **Entschieden:** Unbekannte POST-JSON-Felder und syntaktisch fehlerhaftes JSON liefern nach erfolgreicher Identitätsprüfung `400 VALIDATION_ERROR` (API-32 bis API-36); ohne gültigen Testheader hat `401 UNAUTHENTICATED` stets Vorrang (API-37 bis API-39). **Weiter offen:** `Content-Type`, leerer POST-Body, einzelne Header-Randfälle und simultane Stopp-Erstellungen.
+2. **Entschieden:** Unbekannte JSON-Felder und fehlerhaftes JSON: `400` (API-32 bis API-36); fehlender/ungültiger Testheader: `401` vorrangig (API-37 bis API-39); falscher/fehlender POST-Content-Type: `415`, leerer Body mit gültigem Content-Type: `400`, Fehlerpriorität `401` → `415` → `400` (API-40 bis API-44). **Weiter offen:** Behandlung zusätzlicher `Content-Type`-Parameter, einzelner Header-Randfälle und gleichzeitiger Stopp-Erstellungen.
 3. PostgreSQL-Version/Image und gemeinsame Datenbankinitialisierung.
 4. Frameworkneutrales API-Testwerkzeug und Test-Ausführungsplan (lokal/CI).
 5. Konkrete Messwiederholungen und finale Bewertungsrubrik.
