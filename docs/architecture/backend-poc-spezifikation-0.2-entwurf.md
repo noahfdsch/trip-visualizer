@@ -51,7 +51,7 @@
 **Beziehungen und Regeln:**
 
 - Trip `1:n` Stop; Trip kann **0 Stopps** haben. Gleiche Positionen auf der Weltkarte und wiederholte Ortsbesuche sind gestattet, jeder Stopp erhält eine eigene ID.
-- Neue Stopps erhalten Positionen **0, 1, 2, ...** in der Erstellreihenfolge innerhalb eines Trips. Abfrage sortiert aufsteigend nach `position`, bei Gleichstand deterministisch (solche Gleichstände sollen im regulären sequenziellen PoC nicht entstehen).
+- Neue Stopps erhalten Positionen **0, 1, 2, ...**. Auch bei **gleichzeitigen gültigen** `POST /trips/{tripId}/stops`-Anfragen müssen alle Anfragen erfolgreich mit `201` abgeschlossen werden, alle Stopps tatsächlich gespeichert werden und die Positionen pro Reise **eindeutig und lückenlos** bleiben. Sind vorher `0,1,2` belegt, erhalten zwei gleichzeitig erfolgreiche Anfragen `3` und `4` (die Zuordnung von `3`/`4` zu den Requests ist **nicht garantiert**). `GET /trips/{tripId}/stops` sortiert aufsteigend nach `position`. Die Positionsvergabe muss atomar/konsistent sein; konkrete Sperr-, Transaktions- oder Retry-Technik ist nicht vorgegeben. Fehlgeschlagene Validierungen dürfen keine Stopps anlegen oder Positionen verbrauchen.
 - Bei Trip-Löschung werden zugehörige Stopps vollständig mitgelöscht. Fremde Trip-Daten werden nicht verändert.
 - `ownerId` ist ein internes Datenfeld und wird in den öffentlichen PoC-JSON-Antworten **nicht** angezeigt.
 - Identische PostgreSQL-Hauptversion, identisches **logisches Schema**; technische Mapping-/Migrationswerkzeuge dürfen sich frameworkbedingt unterscheiden. Jede Implementierung hat ihre eigenen isolierten Testdatenbanken.
@@ -202,8 +202,13 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 | API-42 | A | Beide POST-Routen mit `Content-Type: application/json`, aber leerem HTTP-Body (0 Bytes) | Jeweils `400 VALIDATION_ERROR`; keine Datenmutation |
 | API-43 | Ohne oder ungültige Identität | Beide POST-Routen ohne/mit falschem `Content-Type` und zugleich leerem oder kaputtem Body | Jeweils `401 UNAUTHENTICATED` vor `415` und `400`; keine Mutation |
 | API-44 | A | Beide POST-Routen mit `Content-Type: text/plain` und zugleich leerem oder syntaktisch fehlerhaftem JSON-Body | Jeweils `415 UNSUPPORTED_MEDIA_TYPE` vor `400`; keine Mutation |
+| API-45 | A | Eigener Trip mit Stopps an Position `0,1,2`; zwei gültige Stopp-POSTs möglichst zeitgleich starten | Beide `201`, verschiedene Stopp-IDs, beide gespeichert, neue Positionen als Menge `{3,4}`, `GET` gibt aufsteigend `0..4` zurück; keine Zusage, welcher Request Position 3 erhält |
+| API-46 | A | Auf leerem eigenem Trip acht gültige Stopp-POSTs zeitgleich starten | Achtmal `201`, acht verschiedene IDs, alle Stopps vorhanden, Positionen genau `0..7` ohne Duplikate oder Lücken; keine `409`/`500`-Fehler |
+| API-47 | A und B | Parallele gültige Stopp-POSTs an zwei unterschiedlichen eigenen Trips von A und B | Jeder Trip hat seine eigene Positionsfolge beginnend bei `0`; keine fremden Stopps, keine global vermischten Positionsnummern |
+| API-48 | A | Nach erfolgreichem parallelem Batch mit Positionen `0..7` weiteren gültigen Stopp sequenziell anlegen | `201`, neue Position `8`; bisherige Stopps bleiben unverändert und sortiert |
+| API-49 | A | Zwei gültige und eine ungültige Stopp-Anfrage (z. B. Koordinate außerhalb erlaubten Bereichs) zeitgleich senden | Zwei `201`, einmal `400 VALIDATION_ERROR`; nur zwei neue Stopps gespeichert, fortlaufende eindeutige Positionen ohne Lücke; fehlerhafte Anfrage verändert Daten nicht |
 
-**Wichtig:** Tests API-09, API-24 und API-25 benötigen gezielt konfigurierbare Testumgebungen und ggf. einen eigenständigen Integrationslauf. Das sind nicht automatisch schnelle Unit-Tests. Nicht jeder Test muss auf jedem Commit den teuren Neustart ausführen.
+**Wichtig:** Tests API-09, API-24, API-25 und **API-45 bis API-49** benötigen gezielt konfigurierbare Testumgebungen und ggf. einen eigenständigen Integrationslauf. Parallelitätstests müssen HTTP-Anfragen mit einem koordinierten Start auslösen und mehrfach wiederholen; bloß sequenzielles Ausführen erfüllt diese Fälle nicht. Das sind nicht automatisch schnelle Unit-Tests. Nicht jeder Test muss auf jedem Commit den teuren Neustart ausführen.
 
 ### 5.2 Zusätzliche Rahmenprüfungen (noch keine detaillierten Testskripte)
 
@@ -235,7 +240,7 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 2. Datenmodell einschließlich Lösch- und Positionsregeln sowie JSON-Schemas finalisieren.
 3. Lokalen Testidentitätsadapter mit dem beschlossenen `X-PoC-User`-Header spezifizieren; Abschottung, Bedrohung und Abgrenzung dokumentieren.
 4. API-Routen, Statuscodes, Fehler-JSON und Randfallregeln für beide Frameworks fixieren.
-5. API-01 bis API-44 in reproduzierbare gemeinsame Testfälle mit eindeutigen Voraussetzungen, Aktionen und erwarteten Zuständen übersetzen (noch kein Anwendungscode).
+5. API-01 bis API-49 in reproduzierbare gemeinsame Testfälle mit eindeutigen Voraussetzungen, Aktionen und erwarteten Zuständen übersetzen (noch kein Anwendungscode).
 6. PostgreSQL-Hauptversion, Testdatenbank-Lebenszyklus, Schema-Reproduzierbarkeit und Test-Reset vor Implementierung festlegen.
 7. Gemeinsames frameworkneutrales HTTP-Testwerkzeug auswählen und begründen; Testorganisation für lokale Ausführung und spätere GitHub Actions planen.
 8. Faire Messumgebung und Protokollvorlage definieren, Bewertungskriterien zur Freigabe vorlegen.
@@ -269,7 +274,7 @@ Unabhängiges Review, Messwerte und Lernaufwand vergleichen; Abweichungen und Ei
 ## 8. Offene Entscheidungen für SPIKE-000
 
 1. **Technische Abschottung des beschlossenen lokalen Identitätsmechanismus** und genaue Fehlersemantik für fehlende oder unbekannte Headerwerte.
-2. **Entschieden:** Unbekannte JSON-Felder und fehlerhaftes JSON: `400` (API-32 bis API-36); fehlender/ungültiger Testheader: `401` vorrangig (API-37 bis API-39); falscher/fehlender POST-Content-Type: `415`, leerer Body mit gültigem Content-Type: `400`, Fehlerpriorität `401` → `415` → `400` (API-40 bis API-44). **Weiter offen:** Behandlung zusätzlicher `Content-Type`-Parameter, einzelner Header-Randfälle und gleichzeitiger Stopp-Erstellungen.
+2. **Entschieden:** Unbekannte JSON-Felder und fehlerhaftes JSON: `400` (API-32 bis API-36); fehlender/ungültiger Testheader: `401` vorrangig (API-37 bis API-39); falscher/fehlender POST-Content-Type: `415`, leerer Body mit gültigem Content-Type: `400`, Fehlerpriorität `401` → `415` → `400` (API-40 bis API-44). **Weiter offen:** Behandlung zusätzlicher `Content-Type`-Parameter und einzelner Header-Randfälle. **Entschieden:** Gleichzeitige gültige Stopp-Erstellungen müssen mit eindeutigen lückenlosen Positionen und ohne Reihenfolgegarantie zwischen den Requests gelingen (API-45 bis API-49); konkrete technische Absicherung bleibt Implementierungsentscheidung.
 3. PostgreSQL-Version/Image und gemeinsame Datenbankinitialisierung.
 4. Frameworkneutrales API-Testwerkzeug und Test-Ausführungsplan (lokal/CI).
 5. Konkrete Messwiederholungen und finale Bewertungsrubrik.
