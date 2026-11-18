@@ -22,10 +22,10 @@ Spring Boot und NestJS sollen später unabhängig, aber anhand **desselben fachl
 
 - [ ] Repository-Dokumentation und `AGENTS.md` auf Widersprüche prüfen.
 - [ ] Logisches Datenmodell (`Trip`, `Stop`), Feldregeln, Relation und Löschverhalten finalisieren.
-- [ ] HTTP-Endpunkte, JSON-Schemas, Status- und Fehlercodes präzisieren.
+- [ ] HTTP-Endpunkte, JSON-Schemas, Status- und Fehlercodes präzisieren; `GET /trips` ist als reine Liste eigener Reisen bestätigt (Sortierung/Paginierung noch offen).
 - [ ] Nur lokal aktiven Testidentitätsadapter für den beschlossenen Header `X-PoC-User` definieren; Abschottung und Sicherheitsrisiko ausdrücklich prüfen.
 - [ ] Besitzertrennung bei Lesen, Hinzufügen und Löschen mit A/B-Testfällen absichern.
-- [ ] API-01 bis API-26 inklusive Setup, Ausführung, Antwort- und Zustandsprüfung spezifizieren.
+- [ ] API-01 bis API-31 inklusive Setup, Ausführung, Antwort- und Zustandsprüfung spezifizieren; API-27 bis API-31 decken `GET /trips` und Benutzertrennung ab.
 - [ ] PostgreSQL-Version, Datenbank-Reset und Isolation festlegen.
 - [ ] Frameworkunabhängiges HTTP-Testwerkzeug wählen; Ausführungsstrategie lokal und über GitHub Actions planen.
 - [ ] Konkrete Docker- und GitHub-Actions-Konfiguration sowie Prüf- und Messplan für beide Varianten harmonisieren.
