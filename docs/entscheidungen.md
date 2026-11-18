@@ -12,6 +12,7 @@
 | 2026-11-18 | `GET /trips` gehört zum gemeinsamen PoC-API-Umfang, gibt nur Reisen der simulierten Identität zurück und liefert alle eigenen Reisen als Array ohne garantierte Reihenfolge und ohne Paginierung. | Projektentscheidung in SPIKE-000 (Issue #1) |
 | 2026-11-18 | Bei beiden POST-Endpunkten werden unbekannte JSON-Felder (einschließlich `ownerId` im Body) mit HTTP `400` und `VALIDATION_ERROR` abgelehnt; syntaktisch ungültiges JSON erhält dieselbe Fehlerantwort. In beiden Fällen werden keine Daten verändert. | Projektentscheidung in SPIKE-000 (Issue #1) |
 | 2026-11-18 | Auf geschützten PoC-Routen hat die Prüfung von `X-PoC-User` Vorrang vor der JSON-Parsing- und Body-Validierungsprüfung. Ohne gültige Testidentität gilt `401 UNAUTHENTICATED` auch bei gleichzeitig fehlerhaftem JSON oder unbekannten Body-Feldern; keine Datenänderung. `/health` bleibt ausgenommen. | Projektentscheidung in SPIKE-000 (Issue #1) |
+| 2026-11-18 | Für beide POST-Endpunkte ist `Content-Type: application/json` erforderlich; ein fehlender oder nicht unterstützter Medientyp liefert `415 UNSUPPORTED_MEDIA_TYPE`, ein leerer Body bei korrektem Medientyp `400 VALIDATION_ERROR`. Die Identitätsprüfung (`401`) hat Vorrang, anschließend Medientypprüfung vor JSON-Parsing. Keine Datenänderungen bei Fehlern. | Projektentscheidung in SPIKE-000 (Issue #1) |
 
 ## Offen
 
