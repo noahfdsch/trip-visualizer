@@ -7,6 +7,7 @@
 - Derzeit Planungsphase; noch keine Anwendung und keine Backend-PoCs implementieren
 - Späterer Vergleich von Java/Spring Boot und TypeScript/NestJS in getrennten Proofs of Concept
 - Endgültige UI-Gestaltung durch eine Gestalterin
+- Für den lokalen Backend-PoC: PostgreSQL als gemeinsame Testdatenbank; `user-a` und `user-b` über `X-PoC-User` als simulierte Identitäten, nicht als produktive Authentifizierung
 
 ## Noch zu übertragen und zu prüfen
 

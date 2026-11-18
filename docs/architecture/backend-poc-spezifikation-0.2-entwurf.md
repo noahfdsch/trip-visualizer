@@ -1,0 +1,243 @@
+# Trip Visualizer – Gemeinsame Backend-PoC-Spezifikation
+
+**Stand:** 18. November 2026
+
+**Version:** Entwurf 0.2
+
+**Status:** Planung; keine Freigabe für Backend-Implementierung
+
+**Geltungsbereich:** `experiments/backend-poc/` – keine automatische Übernahme in die spätere Produktarchitektur
+
+**Einordnung bei Übernahme ins Repository:** Dieser Text bleibt ein Vertragsentwurf. Aus dem Projektauftrag bestätigt sind die zwei getrennten Backend-PoCs. Für den lokalen PoC sind PostgreSQL als gemeinsame Testdatenbank sowie `user-a`/`user-b` über `X-PoC-User` entschieden. Docker, GitHub Actions, konkrete API-Details, Testwerkzeuge und Bewertungsgewichtung bleiben bis zu einer gesonderten Freigabe Vorschläge. Siehe [offene Entscheidungen](offene-entscheidungen.md).
+
+## 1. Bestätigter Rahmen und Entwurfsannahmen
+
+- Zwei **voneinander unabhängige** Proofs of Concept: **Java/Spring Boot** und **TypeScript/NestJS**.
+- **PostgreSQL** ist die **gemeinsame Testdatenbank für den lokalen PoC** (noch keine Entscheidung über die Produktdatenbank).
+- **Lokaler PoC**; Docker und spätere GitHub Actions sind vorgeschlagen, aber noch nicht als technische Umsetzung freigegeben. Ein Cloud-Deployment ist hier nicht geplant.
+- Als Vergleichsregel vorgeschlagen: Beide Implementierungen erhalten denselben fachlichen Umfang, API-Vertrag, Akzeptanztests und vergleichbare Ressourcenbedingungen.
+- **Zwei simulierte lokale Testbenutzer** `user-a` und `user-b` werden über `X-PoC-User` eingespeist. **Keine echte Authentifizierung** im PoC.
+- Keine endgültige Wahl von Backend-Stack, Datenbankversion, ORM, API-Testwerkzeug oder Hosting-Dienst in dieser Planungsphase.
+
+## 2. Ziel, Abgrenzung, Sicherheitsannahmen
+
+**Ziel:** In einem sehr kleinen Reisemanagementsystem zeigen und messen, wie gut die beiden Frameworks API-Entwicklung, relationale Persistenz, Berechtigungsregeln, Tests und reproduzierbaren Betrieb unterstützen.
+
+**Nichtziele:** Produktives Benutzerkonto/Login, Passwortverwaltung, OAuth, Frontend, Karte, Fotos, Journal, echte Freigabelinks, Deployment, finale UI, komplexes Domainmodell.
+
+### Benutzeridentität ausschließlich für Tests
+
+- Zwei feste Identitäten: **`user-a`** und **`user-b`**. Sie stehen für unterschiedliche Besitzer.
+- Bei jeder geschützten API-Anfrage muss die Identität im **lokalen Testkontext** bestimmt werden; `ownerId` darf **nie aus einem Client-Request-Body** stammen.
+- **Entschieden für den lokalen PoC:** Test-Harness sendet den Header `X-PoC-User: user-a` bzw. `X-PoC-User: user-b` (nur auf isolierter lokaler Testinstanz). Der vorgeschlagene Fehlervertrag sieht bei fehlendem oder unbekanntem Wert `401` vor; dieser Detailvertrag ist noch in SPIKE-000 zu finalisieren.
+- **Sicherheitsgrenze:** Ein solcher Header ist **keine Authentifizierung** – jeder Client könnte ihn setzen. Er darf nur in einem ausdrücklich als Testumgebung gekennzeichneten Adapter verwendet werden, niemals offen im Internet oder ungeprüft in der produktiven Anwendung. Die Testumgebung muss lokal/isoliert bleiben.
+- Beide Implementierungen müssen die **gleiche Identitäts-Einspeisung** erhalten. SPIKE-000 muss die technische Abschottung des Headers und die gemeinsame Test-Harness-Nutzung präzisieren, **bevor** Vertragstests geschrieben werden.
+- Besitzertrennung wird auf **jedem** Endpunkt, der Trip-Daten liest oder ändert, geprüft. Fremde oder unbekannte Trips liefern einheitlich `404` (kein Existenz-Leak). Berechtigungsprüfung ausschließlich im Backend.
+
+## 3. Logisches Datenmodell (gemeinsam)
+
+| Entität | Feld | Typ / gemeinsame Regel |
+| --- | --- | --- |
+| Trip | `id` | UUID, serverseitig generiert |
+| Trip | `ownerId` | Testbenutzer-ID, nur intern/serverseitig |
+| Trip | `name` | String; `trim`; Länge 1–120 Zeichen |
+| Stop | `id` | UUID, serverseitig generiert |
+| Stop | `tripId` | Pflicht-Referenz auf Trip |
+| Stop | `name` | String; `trim`; Länge 1–120 Zeichen |
+| Stop | `latitude` | endliche Zahl zwischen −90 und +90, einschließlich |
+| Stop | `longitude` | endliche Zahl zwischen −180 und +180, einschließlich |
+| Stop | `position` | nichtnegative Ganzzahl, vom Backend vergeben; Beginn 0 |
+
+**Beziehungen und Regeln:**
+
+- Trip `1:n` Stop; Trip kann **0 Stopps** haben. Gleiche Positionen auf der Weltkarte und wiederholte Ortsbesuche sind gestattet, jeder Stopp erhält eine eigene ID.
+- Neue Stopps erhalten Positionen **0, 1, 2, ...** in der Erstellreihenfolge innerhalb eines Trips. Abfrage sortiert aufsteigend nach `position`, bei Gleichstand deterministisch (solche Gleichstände sollen im regulären sequenziellen PoC nicht entstehen).
+- Bei Trip-Löschung werden zugehörige Stopps vollständig mitgelöscht. Fremde Trip-Daten werden nicht verändert.
+- `ownerId` ist ein internes Datenfeld und wird in den öffentlichen PoC-JSON-Antworten **nicht** angezeigt.
+- Identische PostgreSQL-Hauptversion, identisches **logisches Schema**; technische Mapping-/Migrationswerkzeuge dürfen sich frameworkbedingt unterscheiden. Jede Implementierung hat ihre eigenen isolierten Testdatenbanken.
+- **Nicht im PoC:** Reisedaten, optionale Stopdaten, Änderung/Umsortierung, Trip-Liste, Fotos.
+
+## 4. Gemeinsamer API-Vertrag – Entwurf zur Finalisierung in SPIKE-000
+
+JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortfelder und Fehlercodes** sind Kandidaten für einen einzufrierenden Vertrag; Änderungen müssen in SPIKE-000 konsistent für beide Varianten freigegeben werden.
+
+| Methode | Pfad | Bei Erfolg | Bei unbekanntem/fremdem Trip |
+| --- | --- | --- | --- |
+| `POST` | `/trips` | `201` + Trip-JSON | nicht zutreffend |
+| `GET` | `/trips/{tripId}` | `200` + Trip-JSON | `404` |
+| `DELETE` | `/trips/{tripId}` | `204` ohne Body | `404` |
+| `POST` | `/trips/{tripId}/stops` | `201` + Stop-JSON | `404` |
+| `GET` | `/trips/{tripId}/stops` | `200` + Stop-Array | `404` |
+| `GET` | `/health` | `200` bei erreichbarer Datenbank | `503` bei DB-Ausfall |
+
+**Verbindliche Vergleichsregel:** Alle fachlichen Routen außer `/health` erfordern eine gültige lokale Testidentität; die Identität muss vor jeder Datenoperation geprüft werden. `/health` ist nicht benutzerspezifisch.
+
+### 4.1 Beispiel-Payloads
+
+`POST /trips`
+
+```json
+{"name":"Vietnam 2026"}
+```
+
+`201`:
+
+```json
+{"id":"550e8400-e29b-41d4-a716-446655440000","name":"Vietnam 2026"}
+```
+
+`POST /trips/{tripId}/stops`
+
+```json
+{"name":"Hanoi","latitude":21.0285,"longitude":105.8542}
+```
+
+`201`:
+
+```json
+{
+  "id":"6a6498e1-614e-4668-a59a-309ff0ad1771",
+  "tripId":"550e8400-e29b-41d4-a716-446655440000",
+  "name":"Hanoi",
+  "latitude":21.0285,
+  "longitude":105.8542,
+  "position":0
+}
+```
+
+`GET /trips/{tripId}/stops` gibt ein sortiertes JSON-Array zurück (`[]` bei einer Reise ohne Stopps). **UUIDs in Beispielen sind nur illustrative Werte.**
+
+### 4.2 Fehlervertrag
+
+```json
+{"code":"NOT_FOUND","message":"Ressource nicht gefunden"}
+```
+
+| Fall | HTTP | `code` |
+| --- | --- | --- |
+| Fehlende oder unbekannte Testidentität auf fachlicher Route | `401` | `UNAUTHENTICATED` |
+| Ungültige Felder, falsche Datentypen, fehlende Pflichtfelder, ungültige UUID-Form | `400` | `VALIDATION_ERROR` |
+| Nicht existierender **oder fremder** Trip | `404` | `NOT_FOUND` |
+| `/health` bei nicht erreichbarer Datenbank | `503` | `SERVICE_UNAVAILABLE` |
+
+- Für Fehler müssen `code` und Status gleich sein; der menschenlesbare Text `message` muss nicht bytegleich sein.
+- Fehlerantworten dürfen **keine** Informationen über fremde Trips/Stopps oder interne DB-Fehler enthalten.
+- Alle `DELETE`-Erfolge: `204` mit **leerem Antwortkörper**.
+- Noch in SPIKE-000 präzisieren: unbekannte JSON-Felder (ablehnen/ignorieren), Statuscode für syntaktisch defektes JSON und Verhalten unter simultanem Schreiben. Keine einseitige Festlegung durch einen Implementierungsagenten.
+
+## 5. Rahmen für gemeinsame Vertragstests
+
+**Testharness-Voraussetzungen (für beide gleich):**
+
+1. Isolierte PostgreSQL-Testinstanz, reproduzierbar initialisierte DB und deterministischer Test-Reset.
+2. Dieselben HTTP-Payloads, erwarteten Codes und Strukturprüfungen gegen beide Implementierungen.
+3. Identitätskontexte `user-a`, `user-b` sowie `keine/ungültige Identität`.
+4. Zufällig generierte IDs werden **gespeichert und wiederverwendet**, nicht als feste UUID erwartet.
+5. Nach negativen Änderungsversuchen über erlaubte Abfragen oder die Testdatenbank verifizieren: **keine unerwünschte Mutation**.
+6. Kein Test vertraut ausschließlich einer erfolgreichen Statusmeldung, sondern kontrolliert relevante Datenzustände.
+7. Gemeinsame API-Vertragstests als **frameworkunabhängige Black-Box-Suite** planen; konkretes Werkzeug erst in SPIKE-000 bestimmen. Frameworkspezifische Unit-/Integrationstests ergänzen das.
+
+### 5.1 Konkrete Testfälle (Entwurf)
+
+| ID | Identität | Aktion / Eingabe | Erwartung / zusätzliche Prüfung |
+| --- | --- | --- | --- |
+| API-01 | A | `POST /trips` `{ "name": "Vietnam 2026" }` | `201`; neue UUID; Name; durch A abrufbar; `ownerId` nicht in JSON |
+| API-02 | A | Name nur Leerzeichen, fehlend, `null`, Zahl oder >120 Zeichen | Jeweils `400 VALIDATION_ERROR`; kein Trip angelegt |
+| API-03 | A | `POST /trips` mit Name `"  Vietnam  "` | `201`; gespeicherter Name `"Vietnam"` |
+| API-04 | A | `GET /trips/{id}` eines eigenen Trips | `200`; gleiche ID und Name |
+| API-05 | A | `GET /trips/{zufällige-gültige-UUID}` | `404 NOT_FOUND` |
+| API-06 | A | `GET /trips/keine-uuid` | `400 VALIDATION_ERROR` |
+| API-07 | A | `POST /trips/{id}/stops` mit Hanoi-Koordinaten | `201`; neue Stopp-UUID, richtige `tripId`, `position=0` |
+| API-08 | A | Stopp ohne Pflichtfeld, Text statt Zahl oder Koordinaten außerhalb erlaubter Bereiche | Jeweils `400 VALIDATION_ERROR`; kein neuer Stopp |
+| API-09 | A | Stopp an den gültigen Grenzen (+90/−90, +180/−180) | `201`; gültige Grenzwerte akzeptiert |
+| API-10 | A | Drei Stopps sequenziell anlegen und abfragen | `200`; Reihenfolge und Positionen `0,1,2` |
+| API-11 | A | Zwei Stopps mit exakt gleichen Koordinaten erstellen | Zwei verschiedene IDs; beide erhalten |
+| API-12 | A | `GET /trips/{id}/stops` einer eigenen Reise ohne Stopps | `200`, Body `[]` |
+| API-13 | A | `POST /trips/{unbekannte-UUID}/stops` | `404 NOT_FOUND`; kein Stopp erstellt |
+| API-14 | B | `GET /trips/{tripA}` | `404 NOT_FOUND`, keine A-Daten offengelegt |
+| API-15 | B | `GET /trips/{tripA}/stops` | `404 NOT_FOUND`, keine A-Stopps offengelegt |
+| API-16 | B | `POST /trips/{tripA}/stops` | `404 NOT_FOUND`; Trip A bleibt unverändert |
+| API-17 | B | `DELETE /trips/{tripA}` | `404 NOT_FOUND`; Trip und Stopps von A bleiben bestehen |
+| API-18 | A und B | Beide erstellen je eigenen Trip und Stopp | Zugriff nur auf jeweils eigene Daten; keine Überschneidung |
+| API-19 | Ohne Identität | Jede der fünf fachlichen Routen | `401 UNAUTHENTICATED`; kein Datenzugriff/-änderung |
+| API-20 | Unbekannte Identität | Mindestens GET, POST und DELETE | `401 UNAUTHENTICATED`; kein Datenzugriff/-änderung |
+| API-21 | A | `DELETE /trips/{tripA}` | `204`, leerer Body; danach Trip `404`, abhängige Stopps DB-seitig gelöscht |
+| API-22 | A | Bereits gelöschten Trip nochmals löschen | `404 NOT_FOUND` |
+| API-23 | Ohne Identität | `GET /health` bei erreichbarer PostgreSQL | `200` und definierte Health-Antwort |
+| API-24 | Ohne Identität | `GET /health` bei unterbrochener DB-Verbindung | `503 SERVICE_UNAVAILABLE`, keine DB-Secrets/Stacktrace |
+| API-25 | A | Trip erstellen, DB-Verbindung/Container neu starten, Trip abrufen | Daten bleiben erhalten (persistentes DB-Volume) |
+| API-26 | A/B | Suites isoliert bzw. reproduzierbar nacheinander ausführen | Kein Übersprechen der Testdaten; sauberer Reset |
+
+**Wichtig:** Tests API-09, API-24 und API-25 benötigen gezielt konfigurierbare Testumgebungen und ggf. einen eigenständigen Integrationslauf. Das sind nicht automatisch schnelle Unit-Tests. Nicht jeder Test muss auf jedem Commit den teuren Neustart ausführen.
+
+### 5.2 Zusätzliche Rahmenprüfungen (noch keine detaillierten Testskripte)
+
+- **Unit-Tests:** Validierungsregeln, Positionierungslogik, Owner-Filter/Autorisierungsentscheidung unabhängig vom HTTP-Layer.
+- **PostgreSQL-Integrationstests:** Relationen, Löschkaskade, echte Persistenz und Transaktionsverhalten.
+- **Docker-Smoke-Test:** Build, Start, Health, API-Grundfunktion, geregeltes Stoppen.
+- **CI:** Jeder PoC kann unabhängig geprüft werden; gemeinsame Vertragstests werden gegen beide Implementierungen ausgeführt.
+- **Code-Review:** Kein Weglassen von `ownerId`-Filtern; Testidentitätsadapter strikt isoliert; keine Secrets im Repo.
+
+## 6. Vergleichsbedingungen und Bewertung
+
+- Framework-spezifische Implementierungen dürfen sich idiomatisch unterscheiden, **nicht jedoch fachlich oder im API-Verhalten**.
+- Die beiden Implementierungen nutzen dieselbe PostgreSQL-Hauptversion, identisches logisches Schema, die gleiche Messhardware, dieselben CPU-/RAM-Limits und möglichst gleiche Testdaten.
+- Zu protokollieren: Buildzeit, Imagegröße, Startzeit bis Healthcheck, RAM-Verbrauch, Antwortzeiten unter definierter kleiner Last, Teststabilität, Review-Korrekturen, Wartbarkeit und persönlicher Lernaufwand.
+- Je Messung mehrere Wiederholungen; Warm-up/Cold-Start unterscheiden. Ergebnisse eines Mini-PoCs nicht als allgemeine Performance-Rankings präsentieren.
+- **Pflicht-Gates vor einer Empfehlung:** gemeinsame Vertragstests bestehen, Besitzertrennung funktioniert, keine bekannten kritischen Sicherheitsmängel, lokale Builds reproduzierbar.
+- **Vorläufige Gewichtung**, noch freizugeben: Portfolio/Arbeitsmarktrelevanz 25 %, Lernwert 25 %, Projekteignung 20 %, kostenlose Hosting-Eignung 15 %, Wartbarkeit 15 %.
+- Eine endgültige Stackentscheidung bleibt ausdrücklich der Projektleitung vorbehalten.
+
+## 7. Codex-Arbeitspakete – geplant, nicht implementiert
+
+### SPIKE-000 – Gemeinsamen Backend-PoC-Vertrag finalisieren
+
+**Ziel:** Ein frameworkneutraler, prüfbarer Vertrag, der *vor* dem Start der beiden Implementierungs-Spikes eingefroren wird.
+
+**Teilaufgaben:**
+
+1. Bestehende Projektdokumentation/`AGENTS.md` prüfen; vorliegende Version 0.2 als **Entwurf** einordnen.
+2. Datenmodell einschließlich Lösch- und Positionsregeln sowie JSON-Schemas finalisieren.
+3. Lokalen Testidentitätsadapter mit dem beschlossenen `X-PoC-User`-Header spezifizieren; Abschottung, Bedrohung und Abgrenzung dokumentieren.
+4. API-Routen, Statuscodes, Fehler-JSON und Randfallregeln für beide Frameworks fixieren.
+5. API-01 bis API-26 in reproduzierbare gemeinsame Testfälle mit eindeutigen Voraussetzungen, Aktionen und erwarteten Zuständen übersetzen (noch kein Anwendungscode).
+6. PostgreSQL-Hauptversion, Testdatenbank-Lebenszyklus, Schema-Reproduzierbarkeit und Test-Reset vor Implementierung festlegen.
+7. Gemeinsames frameworkneutrales HTTP-Testwerkzeug auswählen und begründen; Testorganisation für lokale Ausführung und spätere GitHub Actions planen.
+8. Faire Messumgebung und Protokollvorlage definieren, Bewertungskriterien zur Freigabe vorlegen.
+9. Endgültigen Vertragsentwurf der Projektleitung zur ausdrücklichen Freigabe vorlegen.
+
+**Definition of Done für SPIKE-000:**
+
+- [ ] Vertrag enthält klar festgelegte JSON-Schemas und Fehlersemantik für alle Endpunkte.
+- [ ] Testidentitäten, Sicherheitsgrenzen und Besitzertrennung sind unmissverständlich beschrieben.
+- [ ] Alle gemeinsamen Testfälle haben Setup, Request, Response und Zustandsassertion.
+- [ ] DB-Version, Testisolierung und Testwerkzeug sind für beide PoCs identisch festgelegt.
+- [ ] Docker-/CI-Prüfplan und Messprotokoll liegen vor.
+- [ ] Offene Designentscheidungen sind sichtbar; nicht stillschweigend getroffen.
+- [ ] Projektleitung hat die Spezifikation freigegeben.
+- [ ] **Es wurde noch kein Spring-Boot-/NestJS-Anwendungscode geschrieben.**
+
+**Erwartete Artefakte:** gemeinsame `BACKEND_POC.md` bzw. verlinkte PoC-Vertragsdokumente; Testfallmatrix; Entscheidungsprotokoll/ADR-Entwurf; spätere Issues SPIKE-001 und SPIKE-002 nach Freigabe.
+
+### SPIKE-001 – Spring Boot (erst nach SPIKE-000)
+
+Eigenständiger Branch/PR; gemeinsamer Vertrag, PostgreSQL, isolierter Identitätsadapter, Unit-/Integrations-/Vertragstests, Container und CI; Messungen protokollieren. Keine Zusatzfeatures.
+
+### SPIKE-002 – NestJS (erst nach SPIKE-000)
+
+Getrennter Branch/PR und unabhängige Umsetzung exakt desselben Vertrags; dieselben Test- und Messbedingungen. Keine Zusatzfeatures.
+
+### SPIKE-003 – Vergleich / ADR (erst nach SPIKE-001 und SPIKE-002)
+
+Unabhängiges Review, Messwerte und Lernaufwand vergleichen; Abweichungen und Einschränkungen offen darstellen; begründete Empfehlung zur Zustimmung vorlegen.
+
+## 8. Offene Entscheidungen für SPIKE-000
+
+1. **Technische Abschottung des beschlossenen lokalen Identitätsmechanismus** und genaue Fehlersemantik für fehlende oder unbekannte Headerwerte.
+2. Präziser Umgang mit unbekannten JSON-Feldern, fehlerhaftem JSON und simultanen Stopp-Erstellungen.
+3. PostgreSQL-Version/Image und gemeinsame Datenbankinitialisierung.
+4. Frameworkneutrales API-Testwerkzeug und Test-Ausführungsplan (lokal/CI).
+5. Konkrete Messwiederholungen und finale Bewertungsrubrik.
+6. Entscheidung, ob ein zusätzlicher `GET /trips`-Endpunkt für Listenabruf aufgenommen wird (derzeit **nicht enthalten**).
+
+**Nächster Arbeitsschritt:** Entwurf 0.2 überprüfen, offene Punkte innerhalb von SPIKE-000 klären, Spezifikation freigeben. **Noch keine Implementierung.**

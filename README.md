@@ -6,6 +6,8 @@ Trip Visualizer ist ein geplantes Mobile-First-PWA-Projekt zur Visualisierung un
 
 Das Projekt befindet sich in der Planungsphase. Anforderungen, Architektur und Design werden schrittweise dokumentiert. Ein endgültiger Tech-Stack ist nicht festgelegt. Java/Spring Boot und TypeScript/NestJS werden später in getrennten Backend-Proofs-of-Concept verglichen.
 
+Für diesen lokalen Vergleich ist PostgreSQL als Testdatenbank vorgesehen. `user-a` und `user-b` werden ausschließlich im PoC über `X-PoC-User` simuliert; dies ist keine produktive Authentifizierung. Der [Vertragsentwurf und die offenen Entscheidungen](docs/architecture/README.md) werden vor der Backend-Implementierung geprüft.
+
 ## Repository-Struktur
 
 - [`docs/`](docs/README.md): Anforderungen, Entscheidungen und Initialisierung

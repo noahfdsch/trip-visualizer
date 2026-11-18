@@ -1,0 +1,47 @@
+# SPIKE-000 – Gemeinsamen Backend-PoC-Vertrag finalisieren
+
+**Typ:** Research / Architecture Spike
+
+**Status:** Arbeitsfassung für das GitHub-Issue; die Spezifikation ist noch nicht freigegeben
+
+**Voraussetzung:** Projektinitialisierung abgeschlossen
+
+## Ziel
+
+Spring Boot und NestJS sollen später unabhängig, aber anhand **desselben fachlichen und technischen Prüfkatalogs** implementiert werden. Dieser Spike liefert den gemeinsamen, freigegebenen Vertrag, **ohne Backend-Anwendungscode zu erzeugen**.
+
+## Kontext
+
+- Backend-Kandidaten: Java/Spring Boot und TypeScript/NestJS, noch keine Auswahl.
+- Gemeinsam verwendete PoC-Datenbank: PostgreSQL; spätere Produktdatenbank bleibt offen.
+- Lokaler PoC; Docker und GitHub Actions sind Vorschläge für den reproduzierbaren Vergleich, noch keine bestätigte Umsetzung.
+- Zwei feste simulierte Identitäten `user-a` und `user-b` über `X-PoC-User` für Zugriffs-/Besitzertrennung; **keine echte Authentifizierung**.
+- Vertragsentwurf: [Backend-PoC-Spezifikation 0.2](backend-poc-spezifikation-0.2-entwurf.md).
+
+## Aufgaben
+
+- [ ] Repository-Dokumentation und `AGENTS.md` auf Widersprüche prüfen.
+- [ ] Logisches Datenmodell (`Trip`, `Stop`), Feldregeln, Relation und Löschverhalten finalisieren.
+- [ ] HTTP-Endpunkte, JSON-Schemas, Status- und Fehlercodes präzisieren.
+- [ ] Nur lokal aktiven Testidentitätsadapter für den beschlossenen Header `X-PoC-User` definieren; Abschottung und Sicherheitsrisiko ausdrücklich prüfen.
+- [ ] Besitzertrennung bei Lesen, Hinzufügen und Löschen mit A/B-Testfällen absichern.
+- [ ] API-01 bis API-26 inklusive Setup, Ausführung, Antwort- und Zustandsprüfung spezifizieren.
+- [ ] PostgreSQL-Version, Datenbank-Reset und Isolation festlegen.
+- [ ] Frameworkunabhängiges HTTP-Testwerkzeug wählen; Ausführungsstrategie lokal und über GitHub Actions planen.
+- [ ] Docker-/CI-Prüf- und Messplan für beide Varianten harmonisieren.
+- [ ] Noch offene Fragen mit Optionen und Empfehlungen zur Entscheidung vorlegen.
+- [ ] Vertrag der Projektleitung zur Freigabe vorlegen.
+
+## Definition of Done
+
+- [ ] Ein gemeinsamer, eindeutig implementierbarer API-Vertrag liegt vor.
+- [ ] Zwei lokale Testidentitäten und Sicherheitseinschränkungen sind beschrieben.
+- [ ] Testfallmatrix unterscheidet Unit-, API-, Integrations- und Infrastrukturtests.
+- [ ] Gleiche PostgreSQL-Version und Vergleichsbedingungen sind dokumentiert.
+- [ ] Keine ungeklärten Technologien heimlich festgelegt.
+- [ ] Spezifikation ist freigegeben; erst danach SPIKE-001/002 starten.
+- [ ] Kein Spring-Boot-/NestJS-Anwendungscode geschrieben, kein Cloud-Dienst angelegt.
+
+## Nicht Bestandteil des Issues
+
+Entwicklung des Backends; produktive Authentifizierung; Frontend; Fotoverarbeitung; fertiges Datenmodell für die spätere Anwendung; endgültige Stack-Wahl.
