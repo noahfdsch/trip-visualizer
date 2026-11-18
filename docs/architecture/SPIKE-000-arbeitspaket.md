@@ -2,7 +2,7 @@
 
 **Typ:** Research / Architecture Spike
 
-**Status:** Arbeitsfassung für das GitHub-Issue; die Spezifikation ist noch nicht freigegeben
+**Status:** [GitHub-Issue #1](https://github.com/noahfdsch/trip-visualizer/issues/1) angelegt; die Spezifikation ist noch nicht freigegeben
 
 **Voraussetzung:** Projektinitialisierung abgeschlossen
 
