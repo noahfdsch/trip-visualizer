@@ -23,9 +23,9 @@ Spring Boot und NestJS sollen später unabhängig, aber anhand **desselben fachl
 - [ ] Repository-Dokumentation und `AGENTS.md` auf Widersprüche prüfen.
 - [ ] Logisches Datenmodell (`Trip`, `Stop`), Feldregeln, Relation und Löschverhalten finalisieren.
 - [ ] HTTP-Endpunkte, JSON-Schemas, Status- und Fehlercodes präzisieren; `GET /trips` ist als reine Liste eigener Reisen bestätigt (ohne garantierte Sortierung oder Paginierung). Unbekannte JSON-Felder bei beiden POST-Endpunkten und syntaktisch fehlerhaftes JSON liefern `400 VALIDATION_ERROR`, ohne Datenänderung.
-- [ ] Nur lokal aktiven Testidentitätsadapter für den beschlossenen Header `X-PoC-User` definieren; Abschottung und Sicherheitsrisiko ausdrücklich prüfen.
+- [ ] Nur lokal aktiven Testidentitätsadapter für den beschlossenen Header `X-PoC-User` definieren; Abschottung und Sicherheitsrisiko ausdrücklich prüfen. **Beschlossen:** Fehlende/ungültige Identität hat vor JSON-Parsing und Body-Validierung Vorrang (`401 UNAUTHENTICATED`), selbst bei defektem JSON; `/health` ausgenommen.
 - [ ] Besitzertrennung bei Lesen, Hinzufügen und Löschen mit A/B-Testfällen absichern.
-- [ ] API-01 bis API-36 inklusive Setup, Ausführung, Antwort- und Zustandsprüfung spezifizieren; API-27 bis API-31 decken `GET /trips` ab, API-32 bis API-36 die unbekannten JSON-Felder und fehlerhaften Bodies.
+- [ ] API-01 bis API-39 inklusive Setup, Ausführung, Antwort- und Zustandsprüfung spezifizieren; API-27 bis API-31 decken `GET /trips` ab, API-32 bis API-36 die unbekannten JSON-Felder und fehlerhaften Bodies, API-37 bis API-39 die Fehlerpriorität der Testidentität.
 - [ ] PostgreSQL-Version, Datenbank-Reset und Isolation festlegen.
 - [ ] Frameworkunabhängiges HTTP-Testwerkzeug wählen; Ausführungsstrategie lokal und über GitHub Actions planen.
 - [ ] Konkrete Docker- und GitHub-Actions-Konfiguration sowie Prüf- und Messplan für beide Varianten harmonisieren.
