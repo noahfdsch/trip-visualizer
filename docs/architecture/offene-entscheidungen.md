@@ -10,13 +10,14 @@ Stand: 2026-11-18. Grundlage sind die [Backend-PoC-Spezifikation 0.2](backend-po
 - Docker und GitHub Actions gehören zu **beiden PoCs**. Im PoC findet **kein Cloud-Deployment** statt.
 - `GET /trips` wird in beiden PoCs implementiert und gibt ausschließlich Reisen der simulierten Testidentität zurück; die Antwort ist ein JSON-Array (leer: `[]`). Es gibt im PoC keine garantierte Sortierung und keine Paginierung; Tests vergleichen die enthaltenen Reisen unabhängig von ihrer Reihenfolge.
 - Beide POST-Endpunkte lehnen unbekannte JSON-Schlüssel (einschließlich `ownerId` im Body) sowie syntaktisch ungültiges JSON mit `400 VALIDATION_ERROR` ab, ohne Daten zu verändern. Nur die festgelegten Request-Felder sind erlaubt.
+- Auf allen geschützten PoC-Routen wird die simulierte Identität **vor dem JSON-Parsing und vor der Body-Validierung** geprüft: Ein fehlender oder ungültiger `X-PoC-User` hat stets `401 UNAUTHENTICATED` zur Folge, auch bei gleichzeitig ungültigem JSON; keine Mutation. `/health` benötigt keine Identität.
 
 ## Vor Implementierungsbeginn zu klären und freizugeben
 
 | Thema | Offene Entscheidung |
 | --- | --- |
 | Vertragsumfang | Endpunkte, JSON-Schemas, Pflichtfelder, Statuscodes und Fehlercodes für beide Varianten verbindlich festlegen; `GET /trips` ist hinsichtlich Benutzerfilter, vollständiger Ergebnisliste, fehlender Sortiergarantie und fehlender Paginierung entschieden; übrige API-Schemas und Fehlerfälle finalisieren. |
-| Randfälle | Unbekannte POST-Felder und syntaktisch ungültiges JSON sind entschieden (`400 VALIDATION_ERROR`, keine Mutation). Offen bleiben insbesondere Priorität konkurrierender Fehler (z. B. fehlender Header und ungültiges JSON), ungültige Headerwerte und simultanes Schreiben bzw. Stopp-Positionen. |
+| Randfälle | Unbekannte POST-Felder und syntaktisch ungültiges JSON ergeben bei gültiger Identität `400 VALIDATION_ERROR`, ohne Mutation. Die Fehlerpriorität der Identität vor JSON-Parsing/Body-Validierung ist entschieden (`401` zuerst). Offen sind insbesondere `Content-Type`, leere POST-Bodies, genaue Header-Randfälle und simultanes Schreiben bzw. Stopp-Positionen. |
 | Datenbank | Gemeinsame PostgreSQL-Hauptversion und Image, logisches Schema, Initialisierung, Migrationen, Test-Reset und Datenbank-Isolation bestimmen. |
 | Testidentität | Lokale technische Abschottung von `X-PoC-User`, gemeinsame Einspeisung in beide PoCs und Verhalten bei fehlender oder unbekannter Identität präzisieren. |
 | Tests | Frameworkunabhängiges HTTP-Testwerkzeug, verbindliche Vertragstestfälle mit Setup und Zustandsprüfung sowie lokale Ausführung bestimmen. |
