@@ -1,14 +1,14 @@
 # Trip Visualizer – Gemeinsame Backend-PoC-Spezifikation
 
-**Stand:** 18. November 2026
+**Stand:** 23. November 2026
 
-**Version:** Entwurf 0.2
+**Version:** Entwurf 0.3 (ersetzt Entwurf 0.2)
 
 **Status:** Planung; keine Freigabe für Backend-Implementierung
 
 **Geltungsbereich:** `experiments/backend-poc/` – keine automatische Übernahme in die spätere Produktarchitektur
 
-**Entscheidungsstand:** Dieser Text bleibt ein Vertragsentwurf. Bestätigt sind zwei getrennte Backend-PoCs mit PostgreSQL als PoC-Testdatenbank, `user-a`/`user-b` über `X-PoC-User`, Docker und GitHub Actions in beiden PoCs sowie kein Cloud-Deployment im PoC. Konfigurationen, API-Details, Testwerkzeuge und Bewertungsgewichtung bleiben offen. Siehe [offene Entscheidungen](offene-entscheidungen.md).
+**Entscheidungsstand:** Dieser Text bleibt ein Vertragsentwurf. Verbindlich sind nur die in [Projektentscheidungen](../entscheidungen.md) oder ausdrücklichen Projektvorgaben bestätigten Regeln. Alle übrigen API-, Datenmodell-, Fehler-, Test- und Betriebsdetails sind **Vorschläge zur Freigabe**, auch wenn sie in Beispielen und Testfällen konkret formuliert sind. Siehe [Entscheidungsvorlage](entscheidungsvorlage-spike-000.md).
 
 ## 1. Bestätigter Rahmen und Entwurfsannahmen
 
@@ -18,6 +18,7 @@
 - Als Vergleichsregel vorgeschlagen: Beide Implementierungen erhalten denselben fachlichen Umfang, API-Vertrag, Akzeptanztests und vergleichbare Ressourcenbedingungen.
 - **Zwei simulierte lokale Testbenutzer** `user-a` und `user-b` werden über `X-PoC-User` eingespeist. **Keine echte Authentifizierung** im PoC.
 - Keine endgültige Wahl von Backend-Stack, Datenbankversion, ORM, API-Testwerkzeug oder Hosting-Dienst in dieser Planungsphase.
+- **Beschlossen am 23. November 2026:** Beide POST-Routen akzeptieren `application/json` und `application/json; charset=utf-8`. Andere Medientypen werden abgelehnt. Die genaue Behandlung von Schreibweise, Parameterreihenfolge, zusätzlichen Parametern und mehrfachen Headern ist noch offen.
 
 ## 2. Ziel, Abgrenzung, Sicherheitsannahmen
 
@@ -127,9 +128,10 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 - Für Fehler müssen `code` und Status gleich sein; der menschenlesbare Text `message` muss nicht bytegleich sein.
 - Fehlerantworten dürfen **keine** Informationen über fremde Trips/Stopps oder interne DB-Fehler enthalten.
 - Alle `DELETE`-Erfolge: `204` mit **leerem Antwortkörper**.
+
 ### Bestätigter POST-Medientyp und Body-Regeln
 
-- Beide POST-Routen (`POST /trips` und `POST /trips/{tripId}/stops`) erwarten den HTTP-Request-Header **`Content-Type: application/json`**. Fehlt er oder ist ein anderer Medientyp angegeben (z. B. `text/plain`, `application/xml`), folgt **HTTP `415` mit `code: "UNSUPPORTED_MEDIA_TYPE"`**. Über die Annahme von Zusatzparametern wie `; charset=utf-8` ist noch eine einheitliche Regel festzulegen; das Basis-Vertragstestbeispiel verwendet exakt `application/json`.
+- Beide POST-Routen (`POST /trips` und `POST /trips/{tripId}/stops`) akzeptieren **`Content-Type: application/json`** und **`Content-Type: application/json; charset=utf-8`**. Ein fehlender Header oder ein anderer Medientyp (z. B. `text/plain`, `application/xml`) führt zu **HTTP `415` mit `code: "UNSUPPORTED_MEDIA_TYPE"`**. Ob andere Parameterkombinationen oder Schreibweisen als gleichwertig gelten, ist noch offen; siehe Entscheidungsvorlage.
 - Bei gültiger Identität und passendem Content-Type führt ein **leerer HTTP-Body (null Bytes)** auf beiden POST-Routen zu **`400 VALIDATION_ERROR`**. Dasselbe gilt weiterhin für einen nicht objektförmigen JSON-Body. Ein fehlender Body ist **nicht** gleichbedeutend mit `null` als JSON-Wert, beides ist jedoch unzulässig.
 - **Keine Datenmutation:** Weder `415` noch `400` legt neue Trips/Stopps an oder ändert bestehende Daten. Die zuvor definierte Identitätspriorität bleibt bestehen.
 
@@ -140,7 +142,29 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 - **Syntaktisch ungültiger JSON-Body** (z. B. `{ "name": `, `{ "name": "Vietnam", }` oder `{name:"Vietnam"}`) führt auf beiden POST-Routen zu **HTTP `400` mit `code: "VALIDATION_ERROR"`**. Es findet keine Datenänderung statt; der Fehlertext enthält keine Parser-Interna oder Stacktraces.
 - Auch ein syntaktisch gültiger JSON-Wert mit **nicht-objektförmiger Wurzel** (z. B. `[]` oder `null`) wird auf den POST-Routen mit `400 VALIDATION_ERROR` abgelehnt. Dieses Verhalten ist eine Validierungsfolge des vereinbarten Objekt-Schemas.
 - **Fehlerantwort für diese Fälle**, beispielsweise: `{ "code": "VALIDATION_ERROR", "message": "Ungültige Anfrage" }`. HTTP-Status und `code` sind verbindlich, der exakte `message`-Text nicht.
-- `400 VALIDATION_ERROR` für leeren Body, ungültiges JSON oder POST-Body-Schema gilt **erst nach erfolgreicher lokaler Identitäts- und Content-Type-Prüfung**. Ohne gültigen Testheader steht bei geschützten Routen `401 UNAUTHENTICATED` zuerst, anschließend folgt ggf. `415 UNSUPPORTED_MEDIA_TYPE`; `400 VALIDATION_ERROR` ist nachrangig. Noch zu klären sind einzelne Header-Parameter-Randfälle und parallele Schreiboperationen.
+- `400 VALIDATION_ERROR` für leeren Body, ungültiges JSON oder POST-Body-Schema gilt **erst nach erfolgreicher lokaler Identitäts- und Content-Type-Prüfung**. Ohne gültigen Testheader steht bei geschützten Routen `401 UNAUTHENTICATED` zuerst, anschließend folgt ggf. `415 UNSUPPORTED_MEDIA_TYPE`; `400 VALIDATION_ERROR` ist nachrangig. Noch zu klären sind einzelne Header-Parameter-Randfälle und die technische Absicherung paralleler Schreiboperationen; das geforderte Ergebnis der Parallelität ist bereits beschlossen.
+
+### 4.3 Ausformulierter Vertragsentwurf – zur Freigabe
+
+Die folgende Tabelle macht die bisher verstreuten Kandidatenregeln prüfbar. **Sie ist keine zusätzliche Projektentscheidung.** Beide PoCs sollen erst nach Freigabe denselben eingefrorenen Stand umsetzen.
+
+| Route | Request | Erfolgsantwort | Zustandswirkung |
+| --- | --- | --- | --- |
+| `POST /trips` | JSON-Objekt mit genau `name` | `201`, Trip-Objekt mit `id`, getrimmtem `name` | Trip mit `ownerId` aus Testidentität |
+| `GET /trips` | kein Body | `200`, Array aller eigenen Trip-Objekte, ungeordnet, ohne Paginierung | keine |
+| `GET /trips/{tripId}` | UUID im Pfad | `200`, Trip-Objekt | keine |
+| `DELETE /trips/{tripId}` | UUID im Pfad | `204`, 0 Byte Body | Trip und zugehörige Stopps entfernt |
+| `POST /trips/{tripId}/stops` | UUID im Pfad; JSON-Objekt mit genau `name`, `latitude`, `longitude` | `201`, Stop-Objekt mit `id`, `tripId`, `name`, Koordinaten, `position` | genau ein Stopp am Ende der lückenlosen Positionsfolge |
+| `GET /trips/{tripId}/stops` | UUID im Pfad | `200`, Array der Stop-Objekte nach `position` aufsteigend, leer `[]` | keine |
+| `GET /health` | kein Testheader nötig | `200` bei DB-Verfügbarkeit, `503` bei DB-Ausfall | keine |
+
+**Vorgeschlagene JSON-Form:** Erfolgsobjekte enthalten genau die genannten öffentlichen Felder; `ownerId` bleibt intern. IDs sind gültige UUIDs, aber kein bestimmter UUID-Versionsstandard ist festgelegt. `name` wird vor der Längenprüfung getrimmt. Zahlen sind endliche JSON-Zahlen, keine numerischen Strings; `position` wird nur vom Server vergeben. Für GET-Arrays gilt die Form des jeweiligen Einzelobjekts. Werte- und Feldgrenzen stehen in Abschnitt 3. Die Entscheidungsvorlage fragt noch nach Unicode-Längenmaß, Koordinatenpräzision und weiteren Schema-Randfällen.
+
+**Vorgeschlagene Fehlerform:** Bei den in 4.2 benannten Fehlern antworten beide PoCs mit einem JSON-Objekt mit `code` und `message`; `code` ist stabil, `message` ein nichtleerer Text ohne Interna. Die exakte Sprache/Formulierung bleibt frei. Keine Teilmutation bei abgelehnten Requests. Bei fremden und nicht existierenden Trip-IDs ist die beobachtbare Antwort gleich. Die Behandlung unerwarteter Serverfehler, von DB-Ausfällen auf fachlichen Routen und von nicht vereinbarten Pfaden/Methoden ist noch zu entscheiden.
+
+**Vorgeschlagene Prüfungsfolge:** Auf geschützten Routen zuerst Testidentität; bei POST anschließend Content-Type, dann Pfadparameter, JSON-Syntax, Body-Schema und Besitzer-/Existenzprüfung. Nur die Priorität **Identität → Content-Type → JSON/Body** ist beschlossen. Die relative Priorität von ungültiger Pfad-UUID, Body-Fehler und nicht vorhandenem/fremdem Trip ist noch freizugeben. Die vorgeschlagene Reihenfolge darf daher noch nicht als verbindliche Testassertion verwendet werden.
+
+**Vorgeschlagener Testaufbau:** Jeder Test legt seine benötigten Trips/Stopps über die API oder einen dokumentierten Fixture-Schritt an, speichert generierte IDs, führt genau beschriebene HTTP-Requests aus und prüft anschließend die öffentlich beobachtbaren Daten. Für DB-Kaskade, Neustart und Nebenläufigkeit sind ergänzende Integrations-/Infrastrukturprüfungen nötig. Isolierte Datenbanken/Resets vermeiden Abhängigkeiten zwischen Testfällen. Das Werkzeug und der Reset-Mechanismus sind noch offen.
 
 ## 5. Rahmen für gemeinsame Vertragstests
 
@@ -207,6 +231,13 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 | API-47 | A und B | Parallele gültige Stopp-POSTs an zwei unterschiedlichen eigenen Trips von A und B | Jeder Trip hat seine eigene Positionsfolge beginnend bei `0`; keine fremden Stopps, keine global vermischten Positionsnummern |
 | API-48 | A | Nach erfolgreichem parallelem Batch mit Positionen `0..7` weiteren gültigen Stopp sequenziell anlegen | `201`, neue Position `8`; bisherige Stopps bleiben unverändert und sortiert |
 | API-49 | A | Zwei gültige und eine ungültige Stopp-Anfrage (z. B. Koordinate außerhalb erlaubten Bereichs) zeitgleich senden | Zwei `201`, einmal `400 VALIDATION_ERROR`; nur zwei neue Stopps gespeichert, fortlaufende eindeutige Positionen ohne Lücke; fehlerhafte Anfrage verändert Daten nicht |
+| API-50 | A | Beide POST-Routen mit gültigem JSON und `Content-Type: application/json; charset=utf-8` | Jeweils `201`; Ergebnis über GET sichtbar, gleiche Feldform wie bei `application/json` |
+| API-51 | A | Beide POST-Routen mit gültigem JSON und `Content-Type: application/json` | Jeweils `201`; Ergebnis über GET sichtbar; Basisfall für API-50 |
+| API-52 | A | Beide POST-Routen mit gültigem JSON und anderem Medientyp `application/xml; charset=utf-8` | Jeweils `415 UNSUPPORTED_MEDIA_TYPE`; `charset=utf-8` macht einen fremden Medientyp nicht zulässig; Trip-/Stop-Zustand unverändert |
+| API-53 | Ohne oder ungültige Identität | Beide POST-Routen mit `application/json; charset=utf-8` und fehlerhaftem JSON | Jeweils `401 UNAUTHENTICATED`; keine Mutation; bestätigt Priorität auch beim zweiten erlaubten Content-Type |
+| API-54 | A | Beide POST-Routen mit `application/json; charset=utf-8` und leerem Body | Jeweils `400 VALIDATION_ERROR`; keine Mutation |
+
+Für API-50 bis API-54 werden Trip-Fixtures vor einem Stopp-POST mit `user-a` angelegt. Die Negativfälle vergleichen vor und nach dem Request die eigene Trip-Liste bzw. Stoppliste und die nächste gültige Stopp-Position. API-50/51 prüfen außerdem, dass die generierte ID später über GET wiederverwendbar ist. Diese Fälle prüfen nur die **ausdrücklich bestätigten** Content-Type-Werte und andere Medientypen; zusätzliche Parameter und Header-Normalisierung brauchen nach Freigabe eigene Fälle ab API-55.
 
 **Wichtig:** Tests API-09, API-24, API-25 und **API-45 bis API-49** benötigen gezielt konfigurierbare Testumgebungen und ggf. einen eigenständigen Integrationslauf. Parallelitätstests müssen HTTP-Anfragen mit einem koordinierten Start auslösen und mehrfach wiederholen; bloß sequenzielles Ausführen erfüllt diese Fälle nicht. Das sind nicht automatisch schnelle Unit-Tests. Nicht jeder Test muss auf jedem Commit den teuren Neustart ausführen.
 
@@ -236,11 +267,11 @@ JSON über HTTP. Die hier dokumentierten **Pfadnamen, HTTP-Statuscodes, Antwortf
 
 **Teilaufgaben:**
 
-1. Bestehende Projektdokumentation/`AGENTS.md` prüfen; vorliegende Version 0.2 als **Entwurf** einordnen.
+1. Bestehende Projektdokumentation/`AGENTS.md` prüfen; vorliegenden Vertragsentwurf 0.3 samt Entscheidungsvorlage ausdrücklich freigeben lassen.
 2. Datenmodell einschließlich Lösch- und Positionsregeln sowie JSON-Schemas finalisieren.
 3. Lokalen Testidentitätsadapter mit dem beschlossenen `X-PoC-User`-Header spezifizieren; Abschottung, Bedrohung und Abgrenzung dokumentieren.
 4. API-Routen, Statuscodes, Fehler-JSON und Randfallregeln für beide Frameworks fixieren.
-5. API-01 bis API-49 in reproduzierbare gemeinsame Testfälle mit eindeutigen Voraussetzungen, Aktionen und erwarteten Zuständen übersetzen (noch kein Anwendungscode).
+5. API-01 bis API-54 in reproduzierbare gemeinsame Testfälle mit eindeutigen Voraussetzungen, Aktionen und erwarteten Zuständen übersetzen (noch kein Anwendungscode).
 6. PostgreSQL-Hauptversion, Testdatenbank-Lebenszyklus, Schema-Reproduzierbarkeit und Test-Reset vor Implementierung festlegen.
 7. Gemeinsames frameworkneutrales HTTP-Testwerkzeug auswählen und begründen; Testorganisation für lokale Ausführung und spätere GitHub Actions planen.
 8. Faire Messumgebung und Protokollvorlage definieren, Bewertungskriterien zur Freigabe vorlegen.
@@ -274,9 +305,9 @@ Unabhängiges Review, Messwerte und Lernaufwand vergleichen; Abweichungen und Ei
 ## 8. Offene Entscheidungen für SPIKE-000
 
 1. **Technische Abschottung des beschlossenen lokalen Identitätsmechanismus** und genaue Fehlersemantik für fehlende oder unbekannte Headerwerte.
-2. **Entschieden:** Unbekannte JSON-Felder und fehlerhaftes JSON: `400` (API-32 bis API-36); fehlender/ungültiger Testheader: `401` vorrangig (API-37 bis API-39); falscher/fehlender POST-Content-Type: `415`, leerer Body mit gültigem Content-Type: `400`, Fehlerpriorität `401` → `415` → `400` (API-40 bis API-44). **Weiter offen:** Behandlung zusätzlicher `Content-Type`-Parameter und einzelner Header-Randfälle. **Entschieden:** Gleichzeitige gültige Stopp-Erstellungen müssen mit eindeutigen lückenlosen Positionen und ohne Reihenfolgegarantie zwischen den Requests gelingen (API-45 bis API-49); konkrete technische Absicherung bleibt Implementierungsentscheidung.
+2. **Entschieden:** Unbekannte JSON-Felder und fehlerhaftes JSON: `400` (API-32 bis API-36); fehlender/ungültiger Testheader: `401` vorrangig (API-37 bis API-39); fehlender/anderer POST-Medientyp: `415`, leerer Body mit erlaubtem Content-Type: `400`, Fehlerpriorität `401` → `415` → `400` (API-40 bis API-44). Beide POST-Routen erlauben `application/json` und `application/json; charset=utf-8` (API-50 bis API-54). **Weiter offen:** zusätzliche `Content-Type`-Parameter und einzelne Header-Randfälle. **Entschieden:** Gleichzeitige gültige Stopp-Erstellungen müssen mit eindeutigen lückenlosen Positionen und ohne Reihenfolgegarantie zwischen den Requests gelingen (API-45 bis API-49); konkrete technische Absicherung bleibt Implementierungsentscheidung.
 3. PostgreSQL-Version/Image und gemeinsame Datenbankinitialisierung.
 4. Frameworkneutrales API-Testwerkzeug und Test-Ausführungsplan (lokal/CI).
 5. Konkrete Messwiederholungen und finale Bewertungsrubrik.
 
-**Nächster Arbeitsschritt:** Entwurf 0.2 überprüfen, offene Punkte innerhalb von SPIKE-000 klären, Spezifikation freigeben. **Noch keine Implementierung.**
+**Nächster Arbeitsschritt:** Empfehlungen in der [Entscheidungsvorlage](entscheidungsvorlage-spike-000.md) gebündelt prüfen, offene Punkte innerhalb von SPIKE-000 entscheiden, danach Spezifikation ausdrücklich freigeben. **Noch keine Implementierung.**
